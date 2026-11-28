@@ -7,11 +7,13 @@ on:
     branches: ["main"]
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.10"]
+        python-version: ["3.11", "3.12"]
+        extras: ["full", "core"]
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
@@ -19,8 +21,17 @@ jobs:
         with:
           enable-cache: true
       - name: Set up Python ${{ matrix.python-version }}
-        run: uv python install ${{ matrix.python-version }}
-      - name: Install dependencies
-        run: uv sync --dev
+        run: uv venv --python ${{ matrix.python-version }}
+      # TEMPORARY: cadbuildr-foundation 0.3.0 is not on PyPI yet. Install it
+      # from the foundation repo until it is released, then drop this step
+      # (the pin in pyproject.toml, >=0.3.0,<0.4.0, resolves from PyPI).
+      - name: Install cadbuildr-foundation from git (temporary)
+        run: uv pip install "cadbuildr-foundation @ git+https://github.com/cadbuildr/foundation@master"
+      - name: Install package (core)
+        if: matrix.extras == 'core'
+        run: uv pip install -e . pytest
+      - name: Install package (with optional extras)
+        if: matrix.extras == 'full'
+        run: uv pip install -e ".[xlsx,pdf]" pytest jsonschema
       - name: Test with pytest
-        run: uv run pytest
+        run: uv run --no-sync pytest -q

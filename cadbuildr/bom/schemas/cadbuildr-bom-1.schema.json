@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cadbuildr.com/schemas/bom/cadbuildr-bom-1.schema.json",
+  "title": "cadbuildr-bom@1",
+  "description": "Typed bill of materials extracted from a cadbuildr foundation component tree by the cadbuildr-bom library (bom@1 task output). Item ids are the stable enumerator contract for per-part fan-out tasks: identical leaf parts group by (base name, material, geometry signature), and when one (name, material) pair spans several geometry variants every variant id carries a -<hash6> geometry suffix.",
+  "type": "object",
+  "required": ["schema", "root", "total_part_count", "unique_part_count", "items"],
+  "properties": {
+    "schema": { "const": "cadbuildr-bom@1" },
+    "root": {
+      "type": "string",
+      "description": "Name of the root component the BOM was extracted from."
+    },
+    "total_part_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of leaf part instances in the tree (sum of item quantities)."
+    },
+    "unique_part_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of distinct BOM lines (length of items)."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "quantity", "example_path"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable item id: <name-slug>[@<material-slug>][-<geometry-hash6>]. Stable across re-extractions of the same project version; the fan-out key."
+          },
+          "name": {
+            "type": "string",
+            "description": "Base part name with foundation's _<n> dedup suffix stripped."
+          },
+          "material": {
+            "type": ["string", "null"],
+            "description": "Explicit material name when the author set one; else the resolved paint color as #rrggbb (auto Material_<n> names are unstable and never used); null when unpainted."
+          },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "geometry_hash": {
+            "type": ["string", "null"],
+            "description": "12-hex placement-free content hash of the part's geometry (names, frames/placement, and auto material names neutralized). Same dimensions => same hash. Null when the part could not be serialized."
+          },
+          "example_path": {
+            "type": "string",
+            "description": "Assembly breadcrumb of one representative instance, slash-joined."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
