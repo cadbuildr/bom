@@ -38,6 +38,7 @@ __all__ = [
     "BomContractError",
     "BomError",
     "BomInfo",
+    "GRAIN",
     "PROCUREMENT",
     "UNITS",
     "VendorRef",
@@ -51,6 +52,7 @@ __all__ = [
 
 PROCUREMENT = ("buy", "make", "stock")
 UNITS = ("pcs", "mm", "m", "g", "kg", "ml", "l", "h", "set")
+GRAIN = ("length", "width")
 
 
 class BomError(Exception):
@@ -66,7 +68,11 @@ class VendorRef:
     """Where to buy one BOM line: a vendor, its SKU, a link and a price.
 
     ``unit_cost`` is per ``per`` (``"each"``, ``"m"`` for stock sold by the
-    metre, ``"kg"``); ``pack_size`` is how many pieces one SKU buys.
+    metre, ``"kg"``); ``pack_size`` is how many pieces one SKU buys (a pack
+    of 100 screws). ``price_breaks`` are ``(min_packs, unit_cost)`` pairs:
+    from ``min_packs`` packs ordered, one pack costs ``unit_cost``
+    (``unit_cost`` itself is the price below the first break).
+    ``lead_time_days`` is the vendor's quoted delivery time.
     """
 
     vendor: str
@@ -76,9 +82,60 @@ class VendorRef:
     currency: Optional[str] = None
     per: str = "each"
     pack_size: int = 1
+    price_breaks: Tuple[Tuple[float, float], ...] = ()
+    lead_time_days: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if not str(self.vendor or "").strip():
+            raise BomContractError("VendorRef.vendor must not be empty")
+        if self.per not in ("each", "m", "kg"):
+            raise BomContractError(
+                f"VendorRef.per={self.per!r}: expected 'each', 'm' or 'kg'"
+            )
+        if not isinstance(self.pack_size, int) or self.pack_size < 1:
+            raise BomContractError(
+                f"VendorRef.pack_size={self.pack_size!r}: expected an integer >= 1"
+            )
+        for name in ("unit_cost", "lead_time_days"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, (int, float)) or value < 0):
+                raise BomContractError(
+                    f"VendorRef.{name}={value!r}: expected a non-negative number"
+                )
+        breaks = []
+        for item in self.price_breaks or ():
+            try:
+                qty, cost = item
+                qty, cost = float(qty), float(cost)
+            except (TypeError, ValueError) as exc:
+                raise BomContractError(
+                    f"VendorRef.price_breaks: {item!r} is not a (min_packs, unit_cost) pair"
+                ) from exc
+            if qty < 1 or cost < 0:
+                raise BomContractError(
+                    f"VendorRef.price_breaks: {item!r} needs min_packs >= 1 and unit_cost >= 0"
+                )
+            breaks.append((qty, cost))
+        object.__setattr__(self, "price_breaks", tuple(sorted(breaks)))
+
+    def pack_cost(self, packs: float) -> Optional[float]:
+        """Price of ONE pack when ``packs`` packs are ordered (price breaks
+        applied), or ``None`` when the vendor gives no price."""
+        cost = self.unit_cost
+        for min_packs, value in self.price_breaks:
+            if packs + 1e-9 >= min_packs:
+                cost = value
+        return cost
 
     def to_dict(self) -> Dict[str, Any]:
-        return {k: v for k, v in dataclasses.asdict(self).items() if v is not None}
+        out = {
+            k: v
+            for k, v in dataclasses.asdict(self).items()
+            if v is not None and k != "price_breaks"
+        }
+        if self.price_breaks:
+            out["price_breaks"] = [list(b) for b in self.price_breaks]
+        return out
 
 
 @dataclass(frozen=True)
@@ -97,6 +154,15 @@ class BomInfo:
     Quantities: ``unit`` of one instance (``"pcs"`` by default; ``"m"`` for a
     cable run); ``quantity`` per instance (default 1 — a box of 100 screws
     modelled once can say 100).
+
+    Sheet goods: ``cut_width`` (with ``cut_length``) makes a stock row a
+    rectangular panel cut from sheet ``stock``; ``grain`` is ``"length"``
+    when the panel's grain must run along its ``cut_length`` (``"width"``
+    along its width, ``None`` free to rotate).
+
+    Fabrication (optional estimates): ``process`` (``"cnc"``, ``"laser"``,
+    ``"saw"``...), ``process_time_h`` per instance and ``setup_time_h`` per
+    batch; :meth:`cadbuildr.bom.Bom.costed` prices them with hourly rates.
 
     Mass: ``mass_kg`` per instance, or ``volume_mm3`` to let the material's
     density give it; ``mass_source`` says how it was obtained (``"catalog"``,
@@ -124,6 +190,12 @@ class BomInfo:
     finish: Optional[str] = None
     stock: Optional[str] = None
     cut_length: Optional[float] = None
+    cut_width: Optional[float] = None
+    grain: Optional[str] = None
+    process: Optional[str] = None
+    process_time_h: Optional[float] = None
+    setup_time_h: Optional[float] = None
+    lead_time_days: Optional[float] = None
     unit: Optional[str] = None
     quantity: Optional[float] = None
     mass_kg: Optional[float] = None
@@ -147,16 +219,27 @@ class BomInfo:
             raise BomContractError(
                 f"BomInfo.unit={self.unit!r}: expected one of {UNITS}"
             )
-        for name in ("cut_length", "mass_kg", "volume_mm3", "unit_cost", "quantity"):
+        if self.grain is not None and self.grain not in GRAIN:
+            raise BomContractError(
+                f"BomInfo.grain={self.grain!r}: expected one of {GRAIN} or None"
+            )
+        for name in (
+            "cut_length",
+            "cut_width",
+            "mass_kg",
+            "volume_mm3",
+            "unit_cost",
+            "quantity",
+            "process_time_h",
+            "setup_time_h",
+            "lead_time_days",
+        ):
             value = getattr(self, name)
             if value is not None and (not isinstance(value, (int, float)) or value < 0):
                 raise BomContractError(
                     f"BomInfo.{name}={value!r}: expected a non-negative number"
                 )
-        vendors = tuple(
-            v if isinstance(v, VendorRef) else VendorRef(**dict(v))
-            for v in (self.vendors or ())
-        )
+        vendors = tuple(_vendor_ref(v) for v in (self.vendors or ()))
         object.__setattr__(self, "vendors", vendors)
         object.__setattr__(self, "extra", dict(self.extra or {}))
 
@@ -195,6 +278,25 @@ class BomInfo:
             elif value is not None:
                 out[f.name] = value
         return out
+
+
+def _vendor_ref(value: Any) -> VendorRef:
+    if isinstance(value, VendorRef):
+        return value
+    if isinstance(value, Mapping):
+        known = {f.name for f in dataclasses.fields(VendorRef)}
+        unknown = sorted(set(value) - known)
+        if unknown:
+            raise BomContractError(
+                f"VendorRef: unknown field(s) {unknown}; known fields: {sorted(known)}"
+            )
+        data = dict(value)
+        if "price_breaks" in data:
+            data["price_breaks"] = tuple(tuple(b) for b in data["price_breaks"])
+        return VendorRef(**data)
+    raise BomContractError(
+        f"vendors: expected VendorRef or dict entries, got {type(value).__name__}"
+    )
 
 
 _FIELDS = {f.name for f in dataclasses.fields(BomInfo)}

@@ -27,6 +27,7 @@ from cadbuildr.foundation import (
 from cadbuildr.foundation.interfaces import PlaneFace
 from cadbuildr.foundation.library import Num, assembly
 
+from .checks import BomChecks
 from .contract import set_bom
 from .parts import add_bom_line
 
@@ -127,9 +128,12 @@ class ShelfBoard(Part):
         "Tall oak": dict(width=800, height=1800, shelves=5, board="19x250 oak"),
     },
 )
-class Bookshelf(Assembly):
+class Bookshelf(BomChecks, Assembly):
     """Two sides and evenly spaced shelves, with shelf brackets and glue —
     a BOM with stock cut pieces, a hardware line and a consumable line.
+
+    ``check()`` includes the BOM data checks (:class:`BomChecks`
+    ``__checks__`` hook): unpriced lines, bought lines without SKU...
 
     Args:
         width: overall width (outside of the sides).

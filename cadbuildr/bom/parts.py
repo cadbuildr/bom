@@ -4,6 +4,9 @@
   (power supply, sensor, control box): a box / cylinder envelope with
   mate anchors that carries its part number, vendor, price and mass into
   the BOM.
+* :class:`SheetPanel` — a rectangular panel cut from sheet stock
+  (plywood), carrying stock, cut length x width and grain direction so the
+  BOM's panel list and 2-D nesting see it.
 * :func:`add_bom_line` — an operation adding a non-geometric line to an
   assembly (glue, cable ties, paint, labour hours).
 """
@@ -27,7 +30,7 @@ from cadbuildr.foundation.library import Num, operation, part
 
 from .contract import BomContractError, BomInfo, VendorRef, as_bom_info
 
-__all__ = ["PurchasedPart", "add_bom_line", "bom_lines_of"]
+__all__ = ["SHEET_STOCK", "PurchasedPart", "SheetPanel", "add_bom_line", "bom_lines_of"]
 
 _LINES_ATTR = "_bom_lines"
 
@@ -161,6 +164,147 @@ class PurchasedPart(Part):
             mass_kg=self.mass_kg or None,
             mass_source="declared" if self.mass_kg else None,
             vendors=vendors,
+        )
+
+
+# Birch plywood sheet stock. Nominal thicknesses 6.5 / 12 / 18 mm, sheet
+# format 2500 x 1250 mm and density 680 kg/m^3 (+/- 50) from the WISA birch
+# plywood specification:
+# https://www.wisaplywood.com/specifying-wisa/sizes-thicknesses-and-weights/
+# Cross-check: 6.5 mm = 4.4 kg/m^2 and 12 mm = 8.2 kg/m^2 in the NBS
+# product entries (https://source.thenbs.com/product/wisa-birch/jmo8gnCBq3PytucZ3ghVo4).
+SHEET_STOCK = {
+    "Birch plywood 18 mm": {
+        "thickness": 18.0, "sheet": (2500.0, 1250.0), "density": 680.0,
+        "material": "birch plywood",
+    },
+    "Birch plywood 12 mm": {
+        "thickness": 12.0, "sheet": (2500.0, 1250.0), "density": 680.0,
+        "material": "birch plywood",
+    },
+    "Birch plywood 6.5 mm": {
+        "thickness": 6.5, "sheet": (2500.0, 1250.0), "density": 680.0,
+        "material": "birch plywood",
+    },
+}
+
+
+@part(
+    category="BOM/Stock parts",
+    name="Sheet panel (plywood)",
+    description=(
+        "A rectangular panel cut from plywood sheet stock; carries stock, cut "
+        "size, grain and mass into the BOM panel list and sheet nesting."
+    ),
+    configurations={
+        "Cabinet side 720 x 560, 18 mm": dict(
+            stock="Birch plywood 18 mm", length=720, width=560, grain="length"
+        ),
+        "Shelf 764 x 540, 18 mm": dict(
+            stock="Birch plywood 18 mm", length=764, width=540, grain="length"
+        ),
+        "Back panel 800 x 720, 6.5 mm": dict(
+            stock="Birch plywood 6.5 mm", length=800, width=720, grain="free"
+        ),
+    },
+)
+class SheetPanel(Part):
+    """A panel of sheet stock: ``length`` along X, ``width`` along Y,
+    thickness along Z (z = 0 bottom face), centred on the origin in XY.
+
+    Sheet data (thickness, sheet format, density) come from
+    :data:`SHEET_STOCK` (WISA birch plywood specification, cited there).
+    Mass = length x width x thickness x density (``mass_source="catalog"``).
+
+    Estimated: the preset cut sizes are example cabinet panels (a 720 mm
+    carcass height and 560 mm depth are common kitchen base-unit figures,
+    not a standard); choose your own.
+
+    Anchors: ``bottom`` (z = 0, normal -Z), ``top`` (z = thickness, +Z),
+    ``center``, ``edge_a`` / ``edge_b`` (the -X / +X end faces, normal
+    outward); ``bottom`` / ``top`` / ``edge_a`` / ``edge_b`` expose
+    ``PlaneFace`` interfaces.
+    """
+
+    def __init__(
+        self,
+        stock: Literal[
+            "Birch plywood 18 mm", "Birch plywood 12 mm", "Birch plywood 6.5 mm"
+        ] = "Birch plywood 18 mm",
+        length: Num(min=1, max=2500, step=1) = 720,
+        width: Num(min=1, max=1250, step=1) = 560,
+        grain: Literal["length", "width", "free"] = "length",
+    ):
+        """Args:
+        stock: sheet stock the panel is cut from.
+        length: panel size along X (mm).
+        width: panel size along Y (mm).
+        grain: face grain along the panel ``length``, its ``width``, or
+            ``free`` (the nesting may rotate the panel).
+        """
+        if stock not in SHEET_STOCK:
+            raise ValueError(
+                f"SheetPanel: unknown stock {stock!r}; known: {sorted(SHEET_STOCK)}"
+            )
+        if grain not in ("length", "width", "free"):
+            raise ValueError(
+                f"SheetPanel: grain must be 'length', 'width' or 'free', got {grain!r}"
+            )
+        spec = SHEET_STOCK[stock]
+        L, W, t = float(length), float(width), float(spec["thickness"])
+        for label, value in (("length", L), ("width", W)):
+            if value <= 0:
+                raise ValueError(f"SheetPanel: {label} must be > 0 mm, got {value}")
+        sheet_l, sheet_w = spec["sheet"]
+        fits = (L <= sheet_l and W <= sheet_w) or (
+            grain == "free" and W <= sheet_l and L <= sheet_w
+        )
+        if grain == "width":
+            fits = W <= sheet_l and L <= sheet_w
+        if not fits:
+            raise ValueError(
+                f"SheetPanel: {L:g} x {W:g} mm (grain {grain}) does not fit a "
+                f"{sheet_l:g} x {sheet_w:g} mm sheet of {stock}"
+            )
+        s = Sketch(self.xy())
+        self.add_operation(
+            Extrusion([Rectangle.from_center_and_sides(Point(s, 0, 0), L, W)], t)
+        )
+        self.paint("#d9b98c")
+        self.stock, self.length, self.width, self.thickness = stock, L, W, t
+        self.grain = grain
+
+        bottom = self.add_anchor(make_anchor("bottom", (0.0, 0.0, 0.0), z_down=True))
+        top = self.add_anchor(make_anchor("top", (0.0, 0.0, t)))
+        self.add_anchor(make_anchor("center", (0.0, 0.0, t / 2)))
+        self.add_interface(PlaneFace(name="bottom"), bottom)
+        self.add_interface(PlaneFace(name="top"), top)
+        for name, sign in (("edge_a", -1.0), ("edge_b", 1.0)):
+            anchor = self.add_anchor(
+                make_anchor(
+                    name,
+                    (sign * L / 2, 0.0, t / 2),
+                    z_axis=(sign, 0.0, 0.0),
+                    x_axis=(0.0, -sign, 0.0),
+                )
+            )
+            self.add_interface(PlaneFace(name=name), anchor)
+
+    @property
+    def volume_mm3(self) -> float:
+        return self.length * self.width * self.thickness
+
+    def __bom__(self) -> BomInfo:
+        spec = SHEET_STOCK[self.stock]
+        return BomInfo(
+            procurement="stock",
+            stock=self.stock,
+            cut_length=self.length,
+            cut_width=self.width,
+            grain=None if self.grain == "free" else self.grain,
+            material=spec["material"],
+            mass_kg=round(self.volume_mm3 * 1e-9 * spec["density"], 6),
+            mass_source="catalog",
         )
 
 

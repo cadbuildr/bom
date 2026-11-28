@@ -122,10 +122,19 @@ class BomRow:
     finish: Optional[str] = None
     stock: Optional[str] = None
     cut_length: Optional[float] = None
+    cut_width: Optional[float] = None
+    grain: Optional[str] = None
     mass_kg: Optional[float] = None
     mass_source: Optional[str] = None
     unit_cost: Optional[float] = None
     currency: Optional[str] = None
+    cost_source: Optional[str] = None
+    material_cost: Optional[float] = None
+    process: Optional[str] = None
+    process_time_h: Optional[float] = None
+    setup_time_h: Optional[float] = None
+    process_cost: Optional[float] = None
+    lead_time_days: Optional[float] = None
     vendors: Tuple[VendorRef, ...] = ()
     refs: Tuple[str, ...] = ()
     notes: Optional[str] = None
@@ -140,6 +149,23 @@ class BomRow:
     def label(self) -> str:
         """The best human name: designation, else part number, else name."""
         return self.designation or self.part_number or self.name
+
+    @property
+    def vendor(self) -> Optional[VendorRef]:
+        """The preferred vendor: the first one with a SKU, else the first."""
+        for v in self.vendors:
+            if v.sku:
+                return v
+        return self.vendors[0] if self.vendors else None
+
+    @property
+    def lead_time(self) -> Optional[float]:
+        """Days until this line can be on the bench: the row's own
+        ``lead_time_days``, else the preferred vendor's."""
+        if self.lead_time_days is not None:
+            return self.lead_time_days
+        v = self.vendor
+        return v.lead_time_days if v is not None else None
 
     @property
     def total_mass_kg(self) -> Optional[float]:
@@ -167,10 +193,19 @@ class BomRow:
             "finish",
             "stock",
             "cut_length",
+            "cut_width",
+            "grain",
             "mass_kg",
             "mass_source",
             "unit_cost",
             "currency",
+            "cost_source",
+            "material_cost",
+            "process",
+            "process_time_h",
+            "setup_time_h",
+            "process_cost",
+            "lead_time_days",
             "notes",
         ):
             value = getattr(self, key)
@@ -193,6 +228,25 @@ class BomRow:
         if self.extra:
             out["extra"] = self.extra
         return out
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "BomRow":
+        """Rebuild a row from :meth:`to_dict` output (derived totals are
+        recomputed, not read)."""
+        from .contract import _vendor_ref
+
+        known = {f.name for f in dataclasses.fields(cls)}
+        kwargs = {
+            k: v
+            for k, v in data.items()
+            if k in known and k not in ("vendors", "refs", "sources", "where_used")
+        }
+        kwargs["vendors"] = tuple(_vendor_ref(v) for v in data.get("vendors") or ())
+        kwargs["refs"] = tuple(data.get("refs") or ())
+        kwargs["sources"] = tuple(data.get("sources") or ())
+        kwargs["where_used"] = dict(data.get("where_used") or {})
+        kwargs["extra"] = dict(data.get("extra") or {})
+        return cls(**kwargs)
 
 
 @dataclass
@@ -291,11 +345,85 @@ class Bom:
         ],
         kerf: float = 3.0,
         trim: float = 0.0,
+        method: str = "auto",
     ):
         """Plan the cut list onto purchasable bars (see :func:`cadbuildr.bom.nest_cuts`)."""
         from .cutlist import nest_bom
 
-        return nest_bom(self, stock_lengths, kerf=kerf, trim=trim)
+        return nest_bom(self, stock_lengths, kerf=kerf, trim=trim, method=method)
+
+    def panel_list(self):
+        """Sheet-goods rows (``stock`` + ``cut_length`` + ``cut_width``)
+        grouped into panels (see :mod:`cadbuildr.bom.sheets`)."""
+        from .sheets import panel_list
+
+        return panel_list(self.rows)
+
+    def nest_sheets(
+        self,
+        sheets: Mapping[str, Any],
+        kerf: float = 3.0,
+        margin: float = 0.0,
+    ):
+        """Plan the panel list onto stock sheets: ``{stock: Sheet | (L, W)
+        | [(L, W), ...]}`` (see :func:`cadbuildr.bom.nest_panels`)."""
+        from .sheets import nest_bom_sheets
+
+        return nest_bom_sheets(self, sheets, kerf=kerf, margin=margin)
+
+    # -- costing ------------------------------------------------------------ #
+    def costed(
+        self,
+        rates: Optional[Mapping[str, float]] = None,
+        *,
+        material_prices: Any = None,
+        currency: str = "EUR",
+        fx: Optional[Mapping[str, float]] = None,
+        batch: int = 1,
+    ) -> "Bom":
+        """A copy with material and process cost estimates on make / stock
+        rows (see :func:`cadbuildr.bom.costing.apply_costing`)."""
+        from .costing import apply_costing
+
+        return apply_costing(
+            self,
+            rates=rates,
+            material_prices=material_prices,
+            currency=currency,
+            fx=fx,
+            batch=batch,
+        )
+
+    def converted(self, currency: str, fx: Mapping[str, float]) -> "Bom":
+        """A copy with every priced row in ``currency``; ``fx`` maps an ISO
+        code to its value in ``currency`` (``{"USD": 0.92}`` for EUR).
+        Rates are passed in, never fetched."""
+        from .costing import convert_currency
+
+        return convert_currency(self, currency, fx)
+
+    def rollup_tree(self) -> Dict[str, Any]:
+        """Totals per sub-assembly, nested like the model tree (see
+        :func:`cadbuildr.bom.costing.rollup_tree`)."""
+        from .costing import rollup_tree
+
+        return rollup_tree(self)
+
+    # -- procurement -------------------------------------------------------- #
+    def procurement(self, builds: int = 1):
+        """The purchase view: lines grouped by vendor with order quantities
+        rounded up to pack sizes and price breaks applied (see
+        :mod:`cadbuildr.bom.procurement`)."""
+        from .procurement import procurement_view
+
+        return procurement_view(self, builds=builds)
+
+    def issues(self) -> List[Dict[str, Any]]:
+        """Sourcing / data issues as foundation check issues (unpriced
+        lines, buy lines without vendor SKU, rows without material...)."""
+        from .checks import bom_issues
+
+        return bom_issues(self)
 
     # -- pricing / links -------------------------------------------------- #
     def priced(self, book: Any) -> "Bom":
@@ -329,6 +457,35 @@ class Bom:
     def to_json(self, indent: Optional[int] = 2) -> str:
         return json.dumps(self.to_dict(), indent=indent)
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "Bom":
+        """Load a ``cadbuildr-bom@2`` document (``to_dict`` / ``to_json``
+        output, e.g. a promoted ``bom.json``) without the model."""
+        if data.get("schema") != SCHEMA_ID_V2:
+            raise BomContractError(
+                f"Bom.from_dict: expected schema {SCHEMA_ID_V2!r}, got {data.get('schema')!r}"
+            )
+        return cls(
+            root=str(data.get("root", "")),
+            rows=[BomRow.from_dict(r) for r in data.get("items") or []],
+            total_part_count=int(data.get("total_part_count", 0)),
+            warnings=list(data.get("warnings") or []),
+        )
+
+    @classmethod
+    def from_json(cls, text: str) -> "Bom":
+        return cls.from_dict(json.loads(text))
+
+    def to_html(self, path: Optional[str] = None, **sections: Any) -> str:
+        from .export import to_html
+
+        return to_html(self, path, **sections)
+
+    def to_pdf(self, path: Optional[str] = None, *, builds: int = 1) -> bytes:
+        from .export import to_pdf
+
+        return to_pdf(self, path, builds=builds)
+
     def to_csv(self, columns: Optional[Sequence[str]] = None) -> str:
         from .export import to_csv
 
@@ -341,10 +498,10 @@ class Bom:
 
         return to_markdown(self, columns, totals=totals)
 
-    def to_xlsx(self, path: Optional[str] = None) -> bytes:
+    def to_xlsx(self, path: Optional[str] = None, *, engine: str = "auto") -> bytes:
         from .export import to_xlsx
 
-        return to_xlsx(self, path)
+        return to_xlsx(self, path, engine=engine)
 
     def export(self, fmt: str, path: Optional[str] = None) -> Union[str, bytes]:
         from .export import export
@@ -416,6 +573,21 @@ def _mass(
     return None, None
 
 
+def _sku_of(info: BomInfo) -> Optional[Tuple[str, str]]:
+    for v in info.vendors:
+        if v.sku:
+            return v.vendor, v.sku
+    return None
+
+
+def _stock_designation(info: BomInfo) -> Optional[str]:
+    if not info.stock or info.cut_length is None:
+        return None
+    if info.cut_width is not None:
+        return f"{info.stock}, {info.cut_length:g} x {info.cut_width:g} mm"
+    return f"{info.stock}, {info.cut_length:g} mm"
+
+
 def _unit_cost(info: BomInfo) -> Tuple[Optional[float], Optional[str]]:
     if info.unit_cost is not None:
         return float(info.unit_cost), info.currency
@@ -446,11 +618,18 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
         qty: float,
         parent: str,
         ref: Optional[str],
+        vendors: Tuple[VendorRef, ...] = (),
     ) -> None:
         group = groups.get(key)
         if group is None:
             group = groups[key] = _Group(key, base_id, make_row())
         row = group.row
+        have = {(v.vendor, v.sku) for v in row.vendors}
+        extra_vendors = tuple(v for v in vendors if (v.vendor, v.sku) not in have)
+        if extra_vendors:
+            # Identical items found elsewhere in the tree with another
+            # vendor offer: keep every offer on the one merged line.
+            row.vendors = row.vendors + extra_vendors
         row.quantity += qty
         row.where_used[parent] = row.where_used.get(parent, 0) + qty
         if ref:
@@ -490,6 +669,14 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
             # on the geometry hash, and the colliding ids get its suffix.
             key = ("stock", info.stock, length, material, signature or "")
             base_id = f"{_slug(info.stock)}-l{length:g}"
+            if info.cut_width is not None:
+                width = round(float(info.cut_width), 1)
+                key = key + (width,)
+                base_id += f"-w{width:g}"
+        elif _sku_of(info):
+            vendor, sku = _sku_of(info)
+            key = ("sku", vendor, sku, unit)
+            base_id = _slug(f"{vendor}-{sku}")
         elif is_assembly:
             lib = _library_summary(record)
             key = (
@@ -511,12 +698,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 quantity=0,
                 unit=unit,
                 part_number=info.part_number,
-                designation=info.designation
-                or (
-                    f"{info.stock}, {info.cut_length:g} mm"
-                    if info.stock and info.cut_length is not None
-                    else None
-                ),
+                designation=info.designation or _stock_designation(info),
                 description=info.description,
                 category=info.category,
                 standard=info.standard,
@@ -525,10 +707,17 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 finish=info.finish,
                 stock=info.stock,
                 cut_length=info.cut_length,
+                cut_width=info.cut_width,
+                grain=info.grain,
                 mass_kg=mass,
                 mass_source=mass_source,
                 unit_cost=cost,
                 currency=currency,
+                cost_source="declared" if cost is not None else None,
+                process=info.process,
+                process_time_h=info.process_time_h,
+                setup_time_h=info.setup_time_h,
+                lead_time_days=info.lead_time_days,
                 vendors=info.vendors,
                 notes=info.notes,
                 library=_library_summary(record),
@@ -538,7 +727,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 extra=dict(info.extra),
             )
 
-        add(key, base_id, make_row, per_instance, parent, info.ref)
+        add(key, base_id, make_row, per_instance, parent, info.ref, info.vendors)
 
     def lines_of(node: Any, path: Tuple[str, ...]) -> None:
         source = _source_of(node)
@@ -578,10 +767,17 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                     finish=info.finish,
                     stock=info.stock,
                     cut_length=info.cut_length,
+                    cut_width=info.cut_width,
+                    grain=info.grain,
                     mass_kg=mass,
                     mass_source=mass_source,
                     unit_cost=cost,
                     currency=currency,
+                    cost_source="declared" if cost is not None else None,
+                    process=info.process,
+                    process_time_h=info.process_time_h,
+                    setup_time_h=info.setup_time_h,
+                    lead_time_days=info.lead_time_days,
                     vendors=info.vendors,
                     notes=info.notes,
                     example_path="/".join(path),
@@ -596,6 +792,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 float(info.quantity if info.quantity is not None else 1),
                 "/".join(path),
                 info.ref,
+                info.vendors,
             )
 
     def walk(node: Any, path: Tuple[str, ...]) -> None:

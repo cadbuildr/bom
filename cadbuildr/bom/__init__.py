@@ -29,17 +29,42 @@ from cadbuildr.bom.contract import (
 )
 from cadbuildr.bom.bom import SCHEMA_ID_V2, Bom, BomRow, build_bom
 from cadbuildr.bom.cutlist import (
+    EXACT_LIMIT,
     CutListRow,
     CutTooLongError,
+    NestingError,
     NestingPlan,
     StockBar,
     format_cut_list,
     nest_cuts,
+    nest_plan,
 )
-from cadbuildr.bom.export import FORMATS, UnknownExportFormatError, export
+from cadbuildr.bom.sheets import (
+    PanelListRow,
+    PanelTooLargeError,
+    Placement,
+    Sheet,
+    SheetLayout,
+    SheetNestingError,
+    SheetPlan,
+    nest_panels,
+)
+from cadbuildr.bom.costing import (
+    MATERIAL_PRICES_USD_KG,
+    CurrencyError,
+    material_price,
+)
+from cadbuildr.bom.procurement import OrderLine, Procurement, VendorOrder
+from cadbuildr.bom.checks import BomChecks, attach_bom_checks, bom_issues
+from cadbuildr.bom.export import (
+    FORMATS,
+    OptionalDependencyError,
+    UnknownExportFormatError,
+    export,
+)
 from cadbuildr.bom.materials import density_of, register_density
 from cadbuildr.bom.pricing import Price, PriceBook, UnknownVendorError, register_vendor
-from cadbuildr.bom.parts import PurchasedPart, add_bom_line, bom_lines_of
+from cadbuildr.bom.parts import PurchasedPart, SheetPanel, add_bom_line, bom_lines_of
 from cadbuildr.bom.schemas import load_schema
 from cadbuildr.bom import producers  # noqa: F401  (registers built-in producers)
 from cadbuildr.bom import examples  # noqa: F401  (registers the example assembly)
@@ -51,13 +76,36 @@ TOOLBAR = {
     "tab": "BOM",
     "sections": [
         {"id": "purchased", "label": "Purchased parts", "items": ["PurchasedPart"]},
+        {"id": "stock", "label": "Stock parts", "items": ["SheetPanel"]},
         {"id": "lines", "label": "BOM lines", "items": ["add_bom_line"]},
         {"id": "examples", "label": "Examples", "items": ["Bookshelf"]},
     ],
 }
 
 __all__ = [
+    "EXACT_LIMIT",
     "FORMATS",
+    "MATERIAL_PRICES_USD_KG",
+    "BomChecks",
+    "CurrencyError",
+    "NestingError",
+    "OptionalDependencyError",
+    "OrderLine",
+    "PanelListRow",
+    "PanelTooLargeError",
+    "Placement",
+    "Procurement",
+    "Sheet",
+    "SheetLayout",
+    "SheetNestingError",
+    "SheetPanel",
+    "SheetPlan",
+    "VendorOrder",
+    "attach_bom_checks",
+    "bom_issues",
+    "material_price",
+    "nest_panels",
+    "nest_plan",
     "SCHEMA_ID",
     "SCHEMA_ID_V2",
     "Bom",

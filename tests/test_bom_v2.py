@@ -277,7 +277,10 @@ def test_rollups_by_category_and_assembly():
 def test_bookshelf_builds_a_dag_and_a_cut_list():
     shelf = Bookshelf(width=800, height=1200, shelves=4)
     show_dag(shelf)
-    assert shelf.check() == []
+    issues = shelf.check()
+    # Interfaces mate cleanly; what remains are the BOM data checks.
+    assert all(i["code"].startswith("bom.") for i in issues), issues
+    assert not [i for i in issues if i["severity"] == "error"]
     bom = build_bom(shelf)
     cuts = {(c.length, c.quantity) for c in bom.cut_list()}
     assert cuts == {(1200.0, 2), (764.0, 4)}
@@ -378,7 +381,7 @@ def test_exports_csv_markdown_json_xlsx(tmp_path):
         assert "bracket-l-40x40" in sheet
         assert "18x250 pine board" in z.read("xl/worksheets/sheet2.xml").decode()
     with pytest.raises(UnknownExportFormatError):
-        bom.export("pdf")
+        bom.export("docx")
 
 
 def test_bom_v2_validates_against_published_schema():
