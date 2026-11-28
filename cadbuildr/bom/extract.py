@@ -78,7 +78,9 @@ def _material_of(root: Any) -> str | None:
         if all(isinstance(c, (int, float)) for c in (r, g, b)):
             if max(r, g, b) <= 1.0:
                 r, g, b = (round(c * 255) for c in (r, g, b))
-            return "#{:02x}{:02x}{:02x}".format(int(r) & 255, int(g) & 255, int(b) & 255)
+            return "#{:02x}{:02x}{:02x}".format(
+                int(r) & 255, int(g) & 255, int(b) & 255
+            )
     if name and name != "default":
         return str(name)
     return None
@@ -107,7 +109,11 @@ def _geometry_signature(node: Any) -> str | None:
 
     - ``name`` deps (foundation's ``_1``/``_2`` dedup names),
     - frame-typed nodes (assembly placement lives on the part's frame),
-    - auto material names (paint's process-global ``Material_<n>`` counter).
+    - auto material names (paint's process-global ``Material_<n>`` counter),
+    - the ``library`` dep (the ``LibraryRef`` stamp: its ``source`` carries
+      the library's git sha / install path, which changes on every commit
+      without changing a single dimension; the inputs it records are
+      already expressed by the geometry).
 
     Material *options* (color) stay in — a red and a blue variant of the
     same beam are different BOM lines. Returns None when the part cannot
@@ -137,6 +143,8 @@ def _geometry_signature(node: Any) -> str | None:
             for key, value in sorted(raw.get("deps", {}).items()):
                 if key == "name":
                     deps[key] = "<name>"
+                elif key == "library":
+                    deps[key] = "<library>"
                 elif isinstance(value, list):
                     deps[key] = [canon(item) for item in value]
                 else:
@@ -228,7 +236,9 @@ def bom_to_csv(bom: dict[str, Any]) -> str:
     """Render a ``cadbuildr-bom@1`` dict as CSV text."""
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["id", "name", "material", "quantity", "geometry_hash", "example_path"])
+    writer.writerow(
+        ["id", "name", "material", "quantity", "geometry_hash", "example_path"]
+    )
     for item in bom.get("items", []):
         writer.writerow(
             [

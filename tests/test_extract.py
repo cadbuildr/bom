@@ -12,7 +12,9 @@ from cadbuildr.foundation import (
 
 
 class Plank(Part):
-    def __init__(self, width: float = 20.0, length: float = 100.0, thickness: float = 5.0):
+    def __init__(
+        self, width: float = 20.0, length: float = 100.0, thickness: float = 5.0
+    ):
         super().__init__()
         sketch = Sketch(self.xy())
         shape = Rectangle.from_center_and_sides(Point(sketch, 0, 0), width, length)
