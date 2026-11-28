@@ -25,6 +25,26 @@ Synced from the CADbuildr monorepo Nov-27 refactor (`1ee6d6204`).
 - Requires `cadbuildr-foundation>=0.3.0,<0.4.0`; optional extra `stdlib`
   (`cadbuildr-stdlib>=0.5.0,<0.6.0`).
 
+Procurement and fabrication (new in the public repo):
+
+- Costing: `VendorRef.price_breaks` / `lead_time_days`; `Bom.costed()`
+  (material cost = mass x price/kg from custom prices, cadbuildr-stdlib or a
+  cited local table; process time x hourly rates), `Bom.converted()`
+  (caller exchange rates), `Bom.rollup_tree()` per sub-assembly.
+- Identical items merge across the tree by vendor SKU; merged lines keep
+  every vendor offer.
+- `Bom.procurement(builds)`: orders per vendor rounded up to pack sizes,
+  price breaks, lead times, cart CSV.
+- Cut lists: exact 1-D solver (branch and bound, auto for <= 16 pieces),
+  2-D sheet nesting (guillotine shelf heuristic, kerf, margin, grain),
+  waste reports.
+- `SheetPanel` @part (birch plywood 6.5 / 12 / 18 mm).
+- Checks: `bom_issues`, `BomChecks` mixin (`__checks__` hook),
+  `attach_bom_checks`.
+- Exports: XLSX through openpyxl when installed (extra `xlsx`), HTML
+  report, PDF through fpdf2 (extra `pdf`), `Bom.from_json` round-trip;
+  schema `@2` gains the new optional fields.
+
 ## 0.1.0 — 2026-07-28
 
 First public release.
