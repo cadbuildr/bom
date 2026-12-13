@@ -91,7 +91,9 @@ class VendorOrder:
         """A generic cart sheet: SKU, quantity, description, link."""
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["sku", "order_quantity", "packs", "pack_size", "description", "url"])
+        w.writerow(
+            ["sku", "order_quantity", "packs", "pack_size", "description", "url"]
+        )
         for l in self.lines:
             w.writerow(
                 [
@@ -118,7 +120,9 @@ class Procurement:
         for v in self.vendors:
             if v.vendor == name:
                 return v
-        raise KeyError(f"no orders for vendor {name!r}; vendors: {[v.vendor for v in self.vendors]}")
+        raise KeyError(
+            f"no orders for vendor {name!r}; vendors: {[v.vendor for v in self.vendors]}"
+        )
 
     @property
     def cost(self) -> Dict[str, float]:
@@ -143,10 +147,17 @@ class Procurement:
         }
 
     def to_markdown(self) -> str:
-        out = [f"## Procurement ({self.builds} build{'s' if self.builds != 1 else ''})", ""]
+        out = [
+            f"## Procurement ({self.builds} build{'s' if self.builds != 1 else ''})",
+            "",
+        ]
         for v in self.vendors:
             cost = ", ".join(f"{a:.2f} {c}" for c, a in v.cost.items()) or "unpriced"
-            lead = f", lead time {v.lead_time_days:g} d" if v.lead_time_days is not None else ""
+            lead = (
+                f", lead time {v.lead_time_days:g} d"
+                if v.lead_time_days is not None
+                else ""
+            )
             out += [
                 f"### {v.vendor}: {cost}{lead}",
                 "",
@@ -154,14 +165,19 @@ class Procurement:
                 "|---|---|---:|---:|---:|---:|",
             ]
             for l in v.lines:
-                line_cost = f"{l.line_cost:.2f} {l.currency}" if l.line_cost is not None else ""
+                line_cost = (
+                    f"{l.line_cost:.2f} {l.currency}" if l.line_cost is not None else ""
+                )
                 out.append(
                     f"| {l.sku or ''} | {l.label} | {l.need:g} {l.unit} | "
                     f"{l.order_quantity:g} | {l.packs} x {l.pack_size} | {line_cost} |"
                 )
             out.append("")
         if self.made:
-            out.append("Made in-house: " + ", ".join(f"{m['quantity']:g} x {m['label']}" for m in self.made))
+            out.append(
+                "Made in-house: "
+                + ", ".join(f"{m['quantity']:g} x {m['label']}" for m in self.made)
+            )
         return "\n".join(out) + "\n"
 
 

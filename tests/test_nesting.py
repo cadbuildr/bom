@@ -197,14 +197,21 @@ def test_two_halves_of_a_plywood_sheet():
 def test_random_layouts_are_valid(seed):
     rng = random.Random(seed)
     panels = [
-        (rng.randint(100, 1200), rng.randint(80, 600), f"p{i}", rng.choice([None, "length", "width"]))
+        (
+            rng.randint(100, 1200),
+            rng.randint(80, 600),
+            f"p{i}",
+            rng.choice([None, "length", "width"]),
+        )
         for i in range(rng.randint(4, 25))
     ]
     plan = nest_panels(panels, [(2500, 1250), (1250, 1250)], kerf=4, margin=10)
     _assert_layouts_valid(plan, panels, 4, 10)
     used = sum(a * b for a, b, *_ in panels)
     assert plan.used_area == pytest.approx(used)
-    assert plan.waste_pct == pytest.approx(100 * (1 - used / plan.bought_area), abs=0.01)
+    assert plan.waste_pct == pytest.approx(
+        100 * (1 - used / plan.bought_area), abs=0.01
+    )
     for s in plan.sheets:
         for p in s.placements:
             grain = next(g for (L, W, lab, g) in panels if lab == p.label)
@@ -251,7 +258,9 @@ class Carcass(Assembly):
             p = SheetPanel(length=764, width=540, grain="length")
             p.name = f"shelf_{i}"
             self.add_component(p)
-        back = SheetPanel(stock="Birch plywood 6.5 mm", length=800, width=720, grain="free")
+        back = SheetPanel(
+            stock="Birch plywood 6.5 mm", length=800, width=720, grain="free"
+        )
         back.name = "back"
         self.add_component(back)
 

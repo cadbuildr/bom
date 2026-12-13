@@ -1,10 +1,15 @@
-name: pytest
+name: python
+
+# Tests for cadbuildr-bom. Dependencies install from PyPI, or from a git tag set in [tool.uv.sources].
 
 on:
   push:
-    branches: ["main"]
+    branches: [master, main]
   pull_request:
-    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -13,25 +18,13 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
-        extras: ["full", "core"]
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
         uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-      - name: Set up Python ${{ matrix.python-version }}
-        run: uv venv --python ${{ matrix.python-version }}
-      # TEMPORARY: cadbuildr-foundation 0.3.0 is not on PyPI yet. Install it
-      # from the foundation repo until it is released, then drop this step
-      # (the pin in pyproject.toml, >=0.3.0,<0.4.0, resolves from PyPI).
-      - name: Install cadbuildr-foundation from git (temporary)
-        run: uv pip install "cadbuildr-foundation @ git+https://github.com/cadbuildr/foundation@master"
-      - name: Install package (core)
-        if: matrix.extras == 'core'
-        run: uv pip install -e . pytest
-      - name: Install package (with optional extras)
-        if: matrix.extras == 'full'
-        run: uv pip install -e ".[xlsx,pdf]" pytest jsonschema
-      - name: Test with pytest
+      - name: Set up Python
+        run: uv python install ${{ matrix.python-version }}
+      - name: Install the package, its extras and test deps
+        run: uv sync --python ${{ matrix.python-version }} --all-extras --dev
+      - name: Test
         run: uv run --no-sync pytest -q

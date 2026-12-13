@@ -1,6 +1,6 @@
 [project]
 name = "cadbuildr-bom"
-version = "0.2.0"
+version = "0.3.0"
 readme = "README.md"
 description = "Bills of materials for cadbuildr assemblies: one BOM contract (part numbers, stock + cut length, mass, vendors, cost), exports, rollups, cut lists and stock nesting"
 requires-python = ">=3.10.0,<4.0.0"
@@ -9,11 +9,11 @@ authors = [
     {name = "Cadbuildr Team"},
 ]
 dependencies = [
-    "cadbuildr-foundation>=0.3.0,<0.4.0",
+    "cadbuildr-foundation>=0.4.1,<0.5.0",
 ]
 
 [project.optional-dependencies]
-stdlib = ["cadbuildr-stdlib>=0.5.0,<0.6.0"]
+stdlib = ["cadbuildr-stdlib>=0.6.1,<0.7.0"]
 xlsx = ["openpyxl>=3.1"]
 pdf = ["fpdf2>=2.7"]
 
@@ -24,7 +24,7 @@ Homepage = "https://github.com/cadbuildr/bom"
 bom = "cadbuildr.bom"
 
 [tool.cadbuildr.dependencies]
-cadbuildr-foundation = "^0.3.0"
+cadbuildr-foundation = "^0.4.1"
 
 [dependency-groups]
 dev = [
@@ -47,3 +47,7 @@ requires = [
     "hatchling>=1.27.0",
 ]
 build-backend = "hatchling.build"
+
+[tool.uv.sources]
+cadbuildr-foundation = { git = "https://github.com/cadbuildr/foundation", tag = "v0.4.1" }
+cadbuildr-stdlib = { git = "https://github.com/cadbuildr/stdlib", tag = "v0.6.1" }

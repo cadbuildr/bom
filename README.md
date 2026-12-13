@@ -1,158 +1,90 @@
-# CADbuildr BOM
+# cadbuildr-bom
 
-## Summary
+Bills of materials, cut lists and shopping carts for
+[`cadbuildr-foundation`](https://pypi.org/project/cadbuildr-foundation/) assemblies.
 
-Bills of materials for [`cadbuildr-foundation`](https://pypi.org/project/cadbuildr-foundation/)
-assemblies. One **common BOM contract** every CADbuildr library feeds
-(part number, standard, material, stock + cut length, mass, vendors, cost),
-one builder, and what procurement and fabrication need from the result:
-costing (unit price, quantity breaks, material and process estimates,
-roll-ups per sub-assembly), vendor data and a procurement view (orders per
-vendor rounded to pack sizes), cut-list optimisation (1-D bars, 2-D sheets,
-waste report), checks, and exports (CSV, XLSX, Markdown, HTML, JSON with a
-schema, PDF).
+```text
+| Id                      | Qty | Unit | Part #          | Designation                   | Stock             | Cut length (mm) | Total mass (kg) |
+| 18x250-pine-board-l1200 |   2 | pcs  |                 | 18x250 pine board, 1200 mm    | 18x250 pine board |            1200 |           5.4   |
+| 18x250-pine-board-l764  |   4 | pcs  |                 | 18x250 pine board, 764 mm     | 18x250 pine board |             764 |           6.876 |
+| bracket-l-40x40         |  12 | pcs  | BRACKET-L-40x40 | Steel shelf bracket 40 x 40   |                   |                 |           0.24  |
+| wood-glue-pva           |  40 | ml   |                 | Wood glue (PVA)               |                   |                 |                 |
+```
 
-## Quickstart
+## Install
 
 ```bash
-pip install cadbuildr-bom                 # core: no third-party dependency
-pip install "cadbuildr-bom[xlsx,pdf]"     # styled XLSX (openpyxl), PDF (fpdf2)
-pip install "cadbuildr-bom[stdlib]"       # stdlib parts + material prices
+pip install cadbuildr-bom            # core
+pip install "cadbuildr-bom[xlsx]"    # + Excel export
+pip install "cadbuildr-bom[stdlib]"  # + part numbers for cadbuildr-stdlib fasteners, bearings, extrusions
 ```
+
+Until a release reaches PyPI, install it from its tag:
+`pip install "cadbuildr-bom @ git+https://github.com/cadbuildr/bom@v0.3.0"`.
+
+## Example
+
+The bookshelf that ships with the package: stock boards with cut lengths,
+steel brackets and glue.
 
 ```python
-from cadbuildr.bom import build_bom, PriceBook, VendorRef, set_bom
+from cadbuildr.bom import PriceBook, build_bom
+from cadbuildr.bom.examples import Bookshelf
 
-bom = build_bom(MyMachine())               # cadbuildr-bom@2
-print(bom.to_markdown())                   # also to_csv(), to_json(), to_xlsx(), to_html(), to_pdf()
-bom.totals()                               # {"mass_kg", "cost": {"EUR": ...}, "unknown_mass": [...], ...}
-bom.rollup_tree()                          # totals per sub-assembly, nested like the model
+bom = build_bom(Bookshelf(shelves=4))
+print(bom.to_markdown())        # also to_csv(), to_json(), to_xlsx("bom.xlsx")
+print(bom.totals())             # lines, pieces, mass_kg, unknown_mass, cost
 
-# costing: declared prices, then estimates for what you make
-bom = bom.priced(PriceBook.from_csv(open("prices.csv").read()))
-bom = bom.costed(rates={"laser": 90, "saw": 35}, currency="EUR", fx={"USD": 0.92})
+# Which 2400 mm boards to buy, and how to cut them (3 mm saw kerf)
+print(bom.nest({"18x250 pine board": [2400]}, kerf=3).to_text())
 
-# procurement: order per vendor, rounded up to packs, price breaks applied
-print(bom.procurement(builds=10).to_markdown())
-bom.issues()                               # unpriced lines, missing SKUs, missing materials...
-
-# cut lists
-print(bom.nest({"2020 aluminium extrusion": [1000, 2000]}, kerf=3).to_text())        # 1-D bars
-print(bom.nest_sheets({"Birch plywood 18 mm": (2500, 1250)}, kerf=3).to_text())     # 2-D sheets
-bom.to_html("bom.html", sheets=bom.nest_sheets({"Birch plywood 18 mm": (2500, 1250)}))
+# Prices by stock name, part number, designation or row id
+prices = PriceBook({"18x250 pine board": {"unit_cost": 9.0, "per": "m"},
+                    "BRACKET-L-40x40": 0.8})
+print(bom.priced(prices).totals()["cost"])   # {'EUR': 58.704}
 ```
 
-## Catalogue
+On your own assembly, describe what a part is where you define it:
 
-| Feature | API | Notes |
-|---|---|---|
-| BOM contract | `BomInfo`, `set_bom`, `register_producer`, `@part(bom=...)`, `__bom__` | merged in order with provenance (`sources`) |
-| Build | `build_bom(obj)` → `Bom` | groups by part number, vendor SKU, stock + cut size, or geometry |
-| Unit price + breaks | `VendorRef(unit_cost, currency, pack_size, price_breaks, lead_time_days)`, `PriceBook` | breaks are `(min_packs, pack_price)` |
-| Material cost | `Bom.costed(material_prices=...)`, `material_price()` | mass × price/kg: custom → `cadbuildr-stdlib` → cited local table |
-| Process time | `BomInfo(process, process_time_h, setup_time_h)` + `costed(rates=...)` | optional estimates; rates passed in |
-| Currency | `Bom.converted(currency, fx)` | rates passed in, never fetched |
-| Roll-ups | `totals()`, `rollup(by)`, `rollup_tree()` | per category / procurement / sub-assembly |
-| Vendor links | `VendorRef(vendor, sku, url, lead_time_days)`, `with_links(...)` | identical items merge across the tree |
-| Procurement view | `Bom.procurement(builds)` → `Procurement` | per vendor, pack rounding, lead time, cart CSV |
-| 1-D nesting | `nest_cuts`, `nest_plan`, `Bom.nest` | FFD + exact branch and bound (≤ 16 pieces), kerf, trim, several stock lengths |
-| 2-D nesting | `nest_panels`, `Bom.nest_sheets`, `Sheet` | guillotine shelf heuristic, kerf, margin, grain |
-| Waste report | `NestingPlan.waste_report()`, `SheetPlan.waste_report()` | waste %, FFD gap |
-| Checks | `bom_issues`, `BomChecks` (`__checks__`), `attach_bom_checks` | foundation check issues |
-| Exports | `export(fmt)`: `csv`, `md`, `json`, `xlsx`, `html`, `pdf` | `Bom.from_json` round-trips; `load_schema(2)` |
+```python
+from cadbuildr.bom import add_bom_line, set_bom
 
-### Two schemas
-
-| Function | Schema | What it is |
-|---|---|---|
-| `extract_bom(obj)` / `bom_to_csv` | `cadbuildr-bom@1` | grouped parts by (name, material, geometry hash) with stable ids. Output of the `bom@1` cloud task; unchanged. |
-| `build_bom(obj)` → `Bom` | `cadbuildr-bom@2` | the @1 grouping plus the contract fields; purchased parts group by **part number**, stock pieces by (stock, cut length). |
-
-JSON schemas ship in the package: `cadbuildr.bom.load_schema(1)` / `load_schema(2)`
-(`cadbuildr/bom/schemas/cadbuildr-bom-{1,2}.schema.json`).
-
-### The contract: where BOM data comes from
-
-`BomInfo` is the one record. `build_bom` merges, in order (later wins, `None`
-never erases):
-
-1. **geometry**: part name, paint material, placement-free geometry hash;
-2. **library**: the `LibraryRef` stamp of `@part` / `@assembly` instances
-   (item id, category, standard, configuration, inputs);
-3. **decorator**: `@part(..., bom={"part_number": "ISO4762-{size}x{length:g}"})`,
-   templates over the inputs;
-4. **producer**: `register_producer("stdlib:HexNut", fn)` adapters. The
-   stdlib fasteners, bearings, rods, extrusions, motors and pulleys ship
-   here (`cadbuildr.bom.producers.stdlib`);
-5. **method**: the component's own `__bom__()`;
-6. **explicit**: `set_bom(part, stock="45x45 beech", cut_length=720)` in project code.
-
-Structure: `set_bom(asm, part_number=..., explode=False)` makes a bought
-sub-assembly one line; `exclude=True` drops reference geometry;
-`add_bom_line(asm, "Wood glue", quantity=30, unit="ml")` adds non-geometric
-lines; `ref="R1"` collects reference designators.
-
-### Library items (viewer tab "BOM")
-
-| Item | Kind | What |
-|---|---|---|
-| `bom:PurchasedPart` | part | box / cylinder envelope of a bought component carrying part number, vendor, SKU, price, mass. Anchors `bottom`, `top`, `center` (`PlaneFace`). |
-| `bom:SheetPanel` | part | panel of birch plywood (6.5 / 12 / 18 mm, 2500 × 1250 sheets, 680 kg/m³ per the [WISA specification](https://www.wisaplywood.com/specifying-wisa/sizes-thicknesses-and-weights/)) with cut size and grain; feeds the panel list and sheet nesting. Anchors `bottom`, `top`, `center`, `edge_a`, `edge_b`. |
-| `bom:add_bom_line` | operation | non-geometric line on an assembly (consumables, labour, kits). |
-| `bom:Bookshelf` | assembly | worked example: stock boards with cut lengths, a hardware line, glue; anchors + `connect`, no transforms; `check()` includes the BOM checks. |
-
-```bash
-python -m cadbuildr.foundation.library manifest cadbuildr.bom
+set_bom(side_panel, stock="18x250 pine board", cut_length=1200)
+set_bom(motor, part_number="17HS4401", designation="NEMA 17 stepper", mass_kg=0.28)
+add_bom_line(frame, "Wood glue (PVA)", quantity=40, unit="ml")
 ```
 
-### Cloud task
+## What's included
 
-On CADbuildr cloud, `extract_bom` powers the `bom@1` task: run it against
-any project version and `bom.json` + `bom.csv` land in the project's
-artifact repository (`create_task_run(task_type="bom")`).
+- **`build_bom(assembly)` → `Bom`** (schema `cadbuildr-bom@2`): one line per
+  part number, or per (stock, cut length), with standard, material, mass,
+  vendors and cost. Data comes, later winning, from the part geometry, the
+  library item that made it, the `@part(bom=...)` decorator, registered
+  producers, a component's `__bom__()` and `set_bom()` in your code.
+- **Exports and views**: CSV, Markdown, JSON, XLSX; `rollup("top_category")`;
+  `cut_list()`; `nest()` for bar stock and `nest_sheets()` for sheet stock.
+- **Pricing**: `PriceBook` (from a dict or a CSV), `priced()`, and
+  `with_links("misumi", ...)` for vendor search links.
+- **Shopping carts** (`cadbuildr.bom.carts`): `purchase_plan(bom, builds=, have=)`
+  groups lines by vendor, subtracts what you own and rounds up to pack sizes
+  with price breaks; `write_carts(plan, out)` writes Digi-Key and Mouser
+  upload CSVs, Digi-Key cart links, per-shop link lists and an `order.html`
+  checklist. Nothing logs in or pays.
+- **Bought sub-assemblies**: `set_bom(asm, part_number=..., explode=False)`
+  makes one line; a component's `__bom_lines__()` lists the bought items
+  inside it (a kit, a pre-assembled module).
+- **`extract_bom(obj)`** (schema `cadbuildr-bom@1`): the simpler grouping by
+  (name, material, geometry), with stable ids.
+- **JSON schemas**: `load_schema(1)` / `load_schema(2)`, shipped in
+  `cadbuildr/bom/schemas/`.
+- **Library items**: `bom:PurchasedPart` (a box or cylinder envelope that
+  carries part number, vendor and price), `bom:add_bom_line` and the
+  `bom:Bookshelf` example. List them with
+  `python -m cadbuildr.foundation.library manifest cadbuildr.bom`.
 
-## Tags
+## Links
 
-cad, python, library, bom, bill-of-materials, cut-list, nesting, purchasing, open-source
-
-## Status
-
-yellow
-
-## Guidelines
-
-- `cadbuildr-bom@1` is a load-bearing contract (fan-out enumerator for
-  per-part tasks): never change its fields or ids. New fields go in `@2`.
-- Row ids must be stable across re-runs and commits: nothing that depends on
-  the environment (library source sha, paint counters, placement) may reach
-  an id or a geometry hash.
-- Fail loudly: bad BOM data raises `BomContractError` naming the component
-  and the field; impossible nesting raises `CutTooLongError` /
-  `PanelTooLargeError` naming the piece; a missing optional package raises
-  `OptionalDependencyError` naming it.
-- No third-party runtime dependency in the core: openpyxl (XLSX styling),
-  fpdf2 (PDF) and cadbuildr-stdlib (material prices) are optional extras.
-- Never invent prices, SKUs or exchange rates: they come from the model, a
-  price book or the caller. Estimates are marked (`cost_source="estimate"`,
-  `mass_source="estimate"`) and every default price table cites its source.
-- Checks live in a `__checks__` hook (`BomChecks`); never override `check()`.
-- Producers for another library are keyed by library item id and never
-  import that library. When the library carries the data itself (decorator
-  `bom=` or `__bom__`), delete its producer here.
-- Units: mm, kg, ISO 4217 currency codes.
-
-## Dependencies
-
-### Upstream
-
-- `cadbuildr-foundation>=0.3.0,<0.4.0` (component tree, library registry and
-  stamps, interfaces, `__checks__`)
-- optional: `cadbuildr-stdlib>=0.5.0,<0.6.0` (stdlib producers, material
-  prices), `openpyxl`, `fpdf2`
-
-### Downstream
-
-- CADbuildr cloud: the `bom@1` task and the curated library registry
-- Libraries adopting the contract: `cadbuildr-stdlib` (via producers today),
-  `cadbuildr-frames`, `cadbuildr-tslot`, `cadbuildr-electronics`,
-  `cadbuildr-woodworking`
+- Source and issues: <https://github.com/cadbuildr/bom>
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Foundation (the CAD library this builds on): <https://github.com/cadbuildr/foundation>
+- Agent guide: [SKILL.md](SKILL.md)

@@ -3,7 +3,7 @@
 Two schemas:
 
 * ``cadbuildr-bom@1`` — :func:`extract_bom` / :func:`bom_to_csv`: grouped
-  parts with stable ids (the ``bom@1`` cloud task output; unchanged).
+  parts with stable ids.
 * ``cadbuildr-bom@2`` — :func:`build_bom` -> :class:`Bom`: the common BOM
   contract (:class:`BomInfo`: part numbers, standards, stock + cut length,
   mass, vendors, cost) merged from library stamps, decorators, producers,

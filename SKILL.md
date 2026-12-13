@@ -1,6 +1,6 @@
 ---
 name: cadbuildr-bom
-description: Bills of materials for any CADbuildr Part/Assembly — build_bom() merges part numbers, standards, stock + cut length, mass, vendors and cost from library parts (stdlib fasteners/bearings included) into one typed BOM; cost it (price breaks, material and process estimates, roll-ups per sub-assembly), group purchases by vendor with pack rounding, nest bars (exact for small cases) and plywood sheets (grain), report gaps, export CSV/XLSX/Markdown/HTML/JSON/PDF.
+description: Bills of materials for any CADbuildr Part/Assembly — build_bom() merges part numbers, standards, stock + cut length, mass, vendors and cost from library parts (stdlib fasteners/bearings included) into one typed BOM; export CSV/Markdown/JSON/XLSX, roll up mass and cost, plan stock cuts, add purchasing links.
 ---
 
 # cadbuildr-bom
@@ -73,58 +73,38 @@ bom = bom.priced(book).with_links("misumi")   # search links, never invented SKU
 Price keys match row id, part number, designation or stock. `per="m"`
 prices stock by cut length.
 
-`nest(..., method="auto")` runs first-fit decreasing and, for up to 16
-pieces per stock, an exact branch and bound; `plan.solver[stock]` gives
-`ffd_mm`, `best_mm` and `proven`. `plan.waste_report()` lists waste %.
-
-## Sheets (plywood, MDF)
-
-```python
-panel = SheetPanel(stock="Birch plywood 18 mm", length=720, width=560, grain="length")
-# or set_bom(part, procurement="stock", stock="18 mm MDF", cut_length=720, cut_width=560, grain=None)
-plan = bom.nest_sheets({"Birch plywood 18 mm": (2500, 1250)}, kerf=3, margin=10)
-print(plan.to_text()); plan.waste_report(); plan.sheets[0].to_svg()
-```
-
-`grain="length"` keeps the panel unrotated on a grained sheet; `None`
-lets the solver turn it. A panel no orientation fits raises
-`PanelTooLargeError`.
-
-## Cost, vendors, procurement
-
-```python
-set_bom(screw, part_number="ISO4762-M5x20", procurement="buy",
-        vendors=[VendorRef("vendor", sku="...", url="...", unit_cost=9.0, currency="EUR",
-                           pack_size=100, price_breaks=[(5, 7.5)], lead_time_days=3)])
-set_bom(plate, procurement="make", material="steel", volume_mm3=v, process="laser", process_time_h=0.1)
-bom = build_bom(machine).costed(rates={"laser": 90}, currency="EUR", fx={"USD": 0.92})
-bom.rollup_tree()                    # per sub-assembly totals
-proc = bom.procurement(builds=10)    # per vendor: packs, order qty, line cost, lead time
-proc.vendor("vendor").to_csv()       # cart sheet
-bom.issues()                         # unpriced / missing SKU / missing material ...
-bom.to_html("bom.html"); bom.export("xlsx", "bom.xlsx"); bom.export("pdf", "bom.pdf")
-```
-
-Material prices: `material_prices={"steel": 2.0}` (in `currency`) wins,
-then cadbuildr-stdlib `standards.material(...).cost_per_kg` (USD), then
-the built-in USD table (`MATERIAL_PRICES_USD_KG`, estimates). A USD price
-costed in EUR needs `fx={"USD": rate}` (`CurrencyError` otherwise). Ask the
-user for rates and shop hourly rates; never guess them.
-
-An assembly whose `check()` should report BOM gaps: `class Machine(BomChecks, Assembly)`.
-
 ## Rules
 
 - Report mass and cost with their gaps: `unknown_mass` / `unknown_cost`
   list the rows nothing knows. Stdlib masses are `mass_source="estimate"`.
 - A piece longer than every stock bar raises `CutTooLongError`; offer a
   longer stock length or a split member.
-- `extract_bom(obj)` (schema `cadbuildr-bom@1`) is the cloud `bom@1` task
-  output: ids are the per-part fan-out key. Use `build_bom` for anything
+- `extract_bom(obj)` (schema `cadbuildr-bom@1`) groups parts with stable
+  ids: they are the per-part fan-out key. Use `build_bom` for anything
   richer; never post-edit either output by hand.
-- Write promoted outputs as `bom.json` / `bom.csv` (+ `bom.xlsx`, `bom.html`).
-- `export("pdf")` / `to_xlsx(engine="openpyxl")` raise
-  `OptionalDependencyError` when fpdf2 / openpyxl are missing: fall back
-  to HTML / the builtin XLSX writer and say so.
-- Say which costs are estimates (`cost_source="estimate"`) and which rows
-  are unpriced; a procurement order's surplus is pack rounding, not waste.
+- Write promoted outputs as `bom.json` / `bom.csv` (+ `bom.xlsx`).
+
+## Shopping carts (`cadbuildr.bom.carts`)
+
+To turn purchased lines into something you can order from, use
+`purchase_plan` + `write_carts`. Do not paste a price table by hand.
+
+```python
+from cadbuildr.bom import VendorRef
+from cadbuildr.bom.carts import BuyItem, purchase_plan, write_carts
+
+items = [BuyItem("OD-0903", "Screw M3x8 ISO 4762", 16,
+                 VendorRef("AliExpress", url="https://...", pack_size=100, unit_cost=3.2, currency="USD")),
+         BuyItem("OD-0904", "LED 5 mm red", 2, VendorRef("Digi-Key", sku="754-1264-ND", unit_cost=0.33,
+                 currency="USD", price_breaks=((10, 0.22),)), manufacturer="Kingbright", mpn="WP7113ID")]
+plan = purchase_plan(items, builds=2, have={"OD-0903": 20})   # or purchase_plan(build_bom(asm).filter(procurement="buy"))
+write_carts(plan, "order/buy")
+```
+
+It writes `bom_by_vendor.csv` (rounded up to pack size, unit and extended
+price, lead time), `have.csv` (fill in what you own, read it back with
+`read_have_csv`), `order.html` (have toggles that recompute totals, CSV
+download), `digikey.csv` + `digikey_cart_links.txt` (FastAdd links),
+`mouser.csv` (BOM tool upload), `links_<vendor>.md|csv` for Amazon,
+AliExpress and any other shop. Prices are what `VendorRef` says; nothing
+is fetched or ordered. `have` ids that are not in the plan raise `KeyError`.

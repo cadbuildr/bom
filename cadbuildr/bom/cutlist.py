@@ -187,9 +187,7 @@ class NestingPlan:
                     "bars": len(bars),
                     "bought_mm": round(s["bought_mm"], 3),
                     "cut_mm": round(s["cut_mm"], 3),
-                    "kerf_trim_mm": round(
-                        min(loss, s["bought_mm"] - s["cut_mm"]), 3
-                    ),
+                    "kerf_trim_mm": round(min(loss, s["bought_mm"] - s["cut_mm"]), 3),
                     "offcut_mm": round(sum(b.offcut for b in bars), 3),
                     "waste_pct": s["waste_pct"],
                     **self.solver.get(stock, {}),

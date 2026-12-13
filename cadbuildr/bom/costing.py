@@ -94,9 +94,7 @@ MaterialPrices = Union[
 ]
 
 
-def _keyword_lookup(
-    table: Mapping[str, Any], material: str
-) -> Optional[Any]:
+def _keyword_lookup(table: Mapping[str, Any], material: str) -> Optional[Any]:
     text = " " + re.sub(r"[^a-z0-9]+", " ", material.lower()) + " "
     for keyword, value in table.items():
         if f" {keyword.lower()} " in text:
@@ -183,7 +181,9 @@ def apply_costing(
     rates = dict(rates or {})
     for name, value in rates.items():
         if value < 0:
-            raise BomError(f"apply_costing: rate for {name!r} must be >= 0, got {value}")
+            raise BomError(
+                f"apply_costing: rate for {name!r} must be >= 0, got {value}"
+            )
     rows = []
     for row in bom.rows:
         if row.procurement not in ("make", "stock"):
@@ -214,8 +214,12 @@ def apply_costing(
             "material_cost": material_cost,
             "process_cost": process_cost,
         }
-        if row.unit_cost is None and (material_cost is not None or process_cost is not None):
-            updates["unit_cost"] = round((material_cost or 0.0) + (process_cost or 0.0), 6)
+        if row.unit_cost is None and (
+            material_cost is not None or process_cost is not None
+        ):
+            updates["unit_cost"] = round(
+                (material_cost or 0.0) + (process_cost or 0.0), 6
+            )
             updates["currency"] = currency
             updates["cost_source"] = "estimate"
         rows.append(dataclasses.replace(row, **updates))
@@ -236,12 +240,16 @@ def convert_currency(bom: Any, currency: str, fx: Mapping[str, float]) -> Any:
             dataclasses.replace(
                 row,
                 unit_cost=round(row.unit_cost * factor, 6),
-                material_cost=None
-                if row.material_cost is None
-                else round(row.material_cost * factor, 6),
-                process_cost=None
-                if row.process_cost is None
-                else round(row.process_cost * factor, 6),
+                material_cost=(
+                    None
+                    if row.material_cost is None
+                    else round(row.material_cost * factor, 6)
+                ),
+                process_cost=(
+                    None
+                    if row.process_cost is None
+                    else round(row.process_cost * factor, 6)
+                ),
                 currency=currency,
             )
         )
@@ -265,9 +273,7 @@ def rollup_tree(bom: Any) -> Dict[str, Any]:
             parts = [p for p in parent.split("/") if p] or [bom.root]
             for depth in range(1, len(parts) + 1):
                 key = "/".join(parts[:depth])
-                paths.setdefault(key, []).append(
-                    dataclasses.replace(row, quantity=qty)
-                )
+                paths.setdefault(key, []).append(dataclasses.replace(row, quantity=qty))
 
     def merged(rows: List[Any]) -> List[Any]:
         by_id: Dict[str, Any] = {}
@@ -283,7 +289,7 @@ def rollup_tree(bom: Any) -> Dict[str, Any]:
     def node(path: str) -> Dict[str, Any]:
         prefix = path + "/"
         children = sorted(
-            k for k in paths if k.startswith(prefix) and "/" not in k[len(prefix):]
+            k for k in paths if k.startswith(prefix) and "/" not in k[len(prefix) :]
         )
         return {
             "name": path.rsplit("/", 1)[-1],
@@ -294,7 +300,12 @@ def rollup_tree(bom: Any) -> Dict[str, Any]:
 
     roots = sorted(k for k in paths if "/" not in k)
     if not roots:
-        return {"name": bom.root, "path": bom.root, "totals": _rollup([]), "children": []}
+        return {
+            "name": bom.root,
+            "path": bom.root,
+            "totals": _rollup([]),
+            "children": [],
+        }
     if len(roots) == 1:
         return node(roots[0])
     return {

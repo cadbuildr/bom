@@ -175,15 +175,21 @@ class PurchasedPart(Part):
 # product entries (https://source.thenbs.com/product/wisa-birch/jmo8gnCBq3PytucZ3ghVo4).
 SHEET_STOCK = {
     "Birch plywood 18 mm": {
-        "thickness": 18.0, "sheet": (2500.0, 1250.0), "density": 680.0,
+        "thickness": 18.0,
+        "sheet": (2500.0, 1250.0),
+        "density": 680.0,
         "material": "birch plywood",
     },
     "Birch plywood 12 mm": {
-        "thickness": 12.0, "sheet": (2500.0, 1250.0), "density": 680.0,
+        "thickness": 12.0,
+        "sheet": (2500.0, 1250.0),
+        "density": 680.0,
         "material": "birch plywood",
     },
     "Birch plywood 6.5 mm": {
-        "thickness": 6.5, "sheet": (2500.0, 1250.0), "density": 680.0,
+        "thickness": 6.5,
+        "sheet": (2500.0, 1250.0),
+        "density": 680.0,
         "material": "birch plywood",
     },
 }

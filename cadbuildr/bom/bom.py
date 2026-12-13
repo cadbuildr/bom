@@ -38,7 +38,7 @@ from typing import (
 
 from cadbuildr.foundation.gen.models.assembly_root import AssemblyRoot
 
-from .contract import BomContractError, BomInfo, VendorRef, bom_info_of
+from .contract import BomContractError, BomInfo, VendorRef, as_bom_info, bom_info_of
 from .extract import (
     _base_name,
     _geometry_signature,
@@ -597,6 +597,35 @@ def _unit_cost(info: BomInfo) -> Tuple[Optional[float], Optional[str]]:
     return None, None
 
 
+def _contained_lines(source: Any) -> List[BomInfo]:
+    """Non-geometric lines a component carries: :func:`add_bom_line` lines
+    and the rows its ``__bom_lines__()`` method returns (a part's contents:
+    the motor, seals and screws inside a sealed joint housing). Libraries
+    implement the method without depending on cadbuildr-bom."""
+    if source is None:
+        return []
+    out = list((getattr(source, "__dict__", {}) or {}).get(_LINES_ATTR, []))
+    method = getattr(source, "__bom_lines__", None)
+    if callable(method):
+        rows = method()
+        if not isinstance(rows, (list, tuple)):
+            raise BomContractError(
+                f"{type(source).__name__}.__bom_lines__() must return a list, "
+                f"got {type(rows).__name__}"
+            )
+        for i, row in enumerate(rows):
+            info = as_bom_info(
+                row, where=f"{type(source).__name__}.__bom_lines__()[{i}]"
+            )
+            if info is None or not (info.part_number or info.designation):
+                raise BomContractError(
+                    f"{type(source).__name__}.__bom_lines__()[{i}]: a line needs a "
+                    "part_number or a designation"
+                )
+            out.append(info)
+    return out
+
+
 def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
     """Build the ``cadbuildr-bom@2`` BOM of a Part / Assembly (or a root).
 
@@ -731,11 +760,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
 
     def lines_of(node: Any, path: Tuple[str, ...]) -> None:
         source = _source_of(node)
-        for info in (
-            (getattr(source, "__dict__", {}) or {}).get(_LINES_ATTR, [])
-            if source is not None
-            else []
-        ):
+        for info in _contained_lines(source):
             label = info.part_number or info.designation
             unit = info.unit or "pcs"
             key = ("line", label, unit)
@@ -810,6 +835,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
             lines_of(node, here)
             return
         leaf(node, path, info, sources, record, False)
+        lines_of(node, path)
 
     walk(root, ())
     if not groups:

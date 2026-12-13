@@ -1,8 +1,32 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.3.0 (2026-12-13)
 
-Synced from the CADbuildr monorepo Nov-27 refactor (`1ee6d6204`).
+### Added
+
+- `cadbuildr.bom.carts`: `purchase_plan()` turns a BOM (or `BuyItem` lines),
+  a build count and what you already own into per-vendor orders rounded up
+  to the vendor's pack size and priced with its breaks; `write_carts()`
+  writes the files vendor sites accept (Digi-Key / Mouser BOM-upload CSVs,
+  Digi-Key cart links, link checklists, an `order.html` with a "have it"
+  toggle). Nothing logs in, fills a cart or pays.
+- `__bom_lines__()`: a component can list the bought items inside it (a kit,
+  a pre-assembled module) as separate BOM lines.
+- Materials come from the foundation materials library
+  (`cadbuildr.foundation.materials`), matched by name or keyword.
+- README rewritten for users; maintainer notes moved out of it.
+
+### Changed (check when upgrading)
+
+- Requires `cadbuildr-foundation>=0.4.1,<0.5.0`; the `stdlib` extra needs
+  `cadbuildr-stdlib>=0.6.1,<0.7.0`.
+- `cadbuildr.bom.materials.DENSITY_KG_M3` is no longer a dict of its own: it
+  is a read-only mapping over the materials library. Reading it works as
+  before; code that assigned into it should call `register_density(name,
+  kg_m3)`, which now adds the material to the foundation materials library
+  (so every library sees it, not only the BOM).
+
+## 0.2.0
 
 - **Common BOM contract** `BomInfo` (part number, designation, standard,
   procurement, material, stock + cut length, unit/quantity, mass, vendors,
@@ -25,7 +49,7 @@ Synced from the CADbuildr monorepo Nov-27 refactor (`1ee6d6204`).
 - Requires `cadbuildr-foundation>=0.3.0,<0.4.0`; optional extra `stdlib`
   (`cadbuildr-stdlib>=0.5.0,<0.6.0`).
 
-Procurement and fabrication (new in the public repo):
+Procurement and fabrication:
 
 - Costing: `VendorRef.price_breaks` / `lead_time_days`; `Bom.costed()`
   (material cost = mass x price/kg from custom prices, cadbuildr-stdlib or a

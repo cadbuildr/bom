@@ -284,24 +284,58 @@ def _xlsx_sheets(bom: Any) -> List[Tuple[str, List[List[Any]]]]:
     sheets.append(("Totals", totals_rows))
     proc = bom.procurement()
     proc_rows: List[List[Any]] = [
-        ["Vendor", "SKU", "Item", "Need", "Unit", "Pack size", "Packs", "Order qty",
-         "Pack cost", "Line cost", "Currency", "Lead time (d)", "Link"]
+        [
+            "Vendor",
+            "SKU",
+            "Item",
+            "Need",
+            "Unit",
+            "Pack size",
+            "Packs",
+            "Order qty",
+            "Pack cost",
+            "Line cost",
+            "Currency",
+            "Lead time (d)",
+            "Link",
+        ]
     ]
     for v in proc.vendors:
         for l in v.lines:
             proc_rows.append(
-                [v.vendor, l.sku, l.label, l.need, l.unit, l.pack_size, l.packs,
-                 l.order_quantity, l.pack_cost, l.line_cost, l.currency,
-                 l.lead_time_days, l.url]
+                [
+                    v.vendor,
+                    l.sku,
+                    l.label,
+                    l.need,
+                    l.unit,
+                    l.pack_size,
+                    l.packs,
+                    l.order_quantity,
+                    l.pack_cost,
+                    l.line_cost,
+                    l.currency,
+                    l.lead_time_days,
+                    l.url,
+                ]
             )
     sheets.append(("Procurement", proc_rows))
-    asm_rows: List[List[Any]] = [["Assembly", "Level", "Lines", "Pieces", "Mass (kg)", "Cost"]]
+    asm_rows: List[List[Any]] = [
+        ["Assembly", "Level", "Lines", "Pieces", "Mass (kg)", "Cost"]
+    ]
 
     def walk(node: Dict[str, Any], level: int) -> None:
         tt = node["totals"]
         cost = ", ".join(f"{v:.2f} {k}" for k, v in tt["cost"].items())
         asm_rows.append(
-            [node["path"] or node["name"], level, tt["lines"], tt["pieces"], tt["mass_kg"], cost]
+            [
+                node["path"] or node["name"],
+                level,
+                tt["lines"],
+                tt["pieces"],
+                tt["mass_kg"],
+                cost,
+            ]
         )
         for child in node["children"]:
             walk(child, level + 1)
@@ -334,9 +368,7 @@ def _xlsx_openpyxl(sheets: List[Tuple[str, List[List[Any]]]]) -> bytes:
     return buffer.getvalue()
 
 
-def to_xlsx(
-    bom: Any, path: Optional[str] = None, *, engine: str = "auto"
-) -> bytes:
+def to_xlsx(bom: Any, path: Optional[str] = None, *, engine: str = "auto") -> bytes:
     """The BOM as an .xlsx workbook (bytes; also written to ``path`` if given).
 
     ``engine``: ``"openpyxl"`` (styled; needs openpyxl), ``"builtin"``
@@ -437,9 +469,18 @@ border-radius:6px;padding:8px 12px}.kpi b{display:block;font-size:1.1rem}
 """
 
 _NUMERIC = {
-    "quantity", "cut_length", "cut_width", "mass_kg", "total_mass_kg",
-    "unit_cost", "total_cost", "material_cost", "process_cost",
-    "lead_time_days", "process_time_h", "setup_time_h",
+    "quantity",
+    "cut_length",
+    "cut_width",
+    "mass_kg",
+    "total_mass_kg",
+    "unit_cost",
+    "total_cost",
+    "material_cost",
+    "process_cost",
+    "lead_time_days",
+    "process_time_h",
+    "setup_time_h",
 }
 
 
@@ -487,7 +528,7 @@ def to_html(
     title = title or f"Bill of materials: {bom.root}"
     t = bom.totals()
     out = [
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{escape(title)}</title><style>{_CSS}</style></head><body>",
         f"<h1>{escape(title)}</h1>",
@@ -507,7 +548,9 @@ def to_html(
         for c in cols:
             v = _cell(r, c)
             if c == "url" and v:
-                cells.append(_Raw(f'<a href="{escape(str(v))}" rel="noopener">link</a>'))
+                cells.append(
+                    _Raw(f'<a href="{escape(str(v))}" rel="noopener">link</a>')
+                )
             else:
                 cells.append(v)
         rows.append(cells)
@@ -555,19 +598,36 @@ def to_html(
                 [
                     v.vendor,
                     l.sku,
-                    _Raw(f'<a href="{escape(l.url)}" rel="noopener">{escape(l.label)}</a>')
-                    if l.url
-                    else l.label,
+                    (
+                        _Raw(
+                            f'<a href="{escape(l.url)}" rel="noopener">{escape(l.label)}</a>'
+                        )
+                        if l.url
+                        else l.label
+                    ),
                     f"{l.need:g} {l.unit}",
                     f"{l.packs} x {l.pack_size}",
                     f"{l.order_quantity:g}",
-                    "" if l.line_cost is None else f"{l.line_cost:.2f} {l.currency or ''}",
+                    (
+                        ""
+                        if l.line_cost is None
+                        else f"{l.line_cost:.2f} {l.currency or ''}"
+                    ),
                     l.lead_time_days,
                 ]
             )
     out.append(
         _table(
-            ["Vendor", "SKU", "Item", "Need", "Packs", "Order", "Line cost", "Lead time (d)"],
+            [
+                "Vendor",
+                "SKU",
+                "Item",
+                "Need",
+                "Packs",
+                "Order",
+                "Line cost",
+                "Lead time (d)",
+            ],
             prows,
             numeric={3, 4, 5, 6, 7},
         )
@@ -579,7 +639,10 @@ def to_html(
         out.append(
             _table(
                 ["Stock", "Length (mm)", "Qty", "Total (mm)"],
-                [[c.stock, f"{c.length:g}", c.quantity, f"{c.total_length:g}"] for c in cut],
+                [
+                    [c.stock, f"{c.length:g}", c.quantity, f"{c.total_length:g}"]
+                    for c in cut
+                ],
                 numeric={1, 2, 3},
             )
         )
@@ -589,7 +652,16 @@ def to_html(
         out.append(
             _table(
                 ["Stock", "Length (mm)", "Width (mm)", "Qty", "Grain"],
-                [[p.stock, f"{p.length:g}", f"{p.width:g}", p.quantity, p.grain or "free"] for p in panels],
+                [
+                    [
+                        p.stock,
+                        f"{p.length:g}",
+                        f"{p.width:g}",
+                        p.quantity,
+                        p.grain or "free",
+                    ]
+                    for p in panels
+                ],
                 numeric={1, 2, 3},
             )
         )
@@ -597,11 +669,27 @@ def to_html(
         out.append("<h2>Bar nesting</h2>")
         out.append(
             _table(
-                ["Stock", "Bars", "Bought (mm)", "Cut (mm)", "Waste %", "Solver", "FFD (mm)", "Best (mm)"],
                 [
-                    [w["stock"], w["bars"], f"{w['bought_mm']:g}", f"{w['cut_mm']:g}",
-                     f"{w['waste_pct']:.1f}", w.get("method", ""), w.get("ffd_mm", ""),
-                     w.get("best_mm", "")]
+                    "Stock",
+                    "Bars",
+                    "Bought (mm)",
+                    "Cut (mm)",
+                    "Waste %",
+                    "Solver",
+                    "FFD (mm)",
+                    "Best (mm)",
+                ],
+                [
+                    [
+                        w["stock"],
+                        w["bars"],
+                        f"{w['bought_mm']:g}",
+                        f"{w['cut_mm']:g}",
+                        f"{w['waste_pct']:.1f}",
+                        w.get("method", ""),
+                        w.get("ffd_mm", ""),
+                        w.get("best_mm", ""),
+                    ]
                     for w in nesting.waste_report()
                 ],
                 numeric={1, 2, 3, 4, 6, 7},
@@ -614,8 +702,13 @@ def to_html(
             _table(
                 ["Stock", "Sheets", "Bought (m²)", "Panels (m²)", "Waste %"],
                 [
-                    [w["stock"], ", ".join(f"{n} x {k}" for k, n in w["sheets"].items()),
-                     f"{w['bought_m2']:.3f}", f"{w['used_m2']:.3f}", f"{w['waste_pct']:.1f}"]
+                    [
+                        w["stock"],
+                        ", ".join(f"{n} x {k}" for k, n in w["sheets"].items()),
+                        f"{w['bought_m2']:.3f}",
+                        f"{w['used_m2']:.3f}",
+                        f"{w['waste_pct']:.1f}",
+                    ]
                     for w in sheets.waste_report()
                 ],
                 numeric={2, 3, 4},
@@ -623,7 +716,7 @@ def to_html(
         )
         for i, layout in enumerate(sheets.sheets, start=1):
             out.append(
-                f"<p class=\"muted\">Sheet {i}: {escape(layout.stock)}, "
+                f'<p class="muted">Sheet {i}: {escape(layout.stock)}, '
                 f"{layout.sheet.length:g} x {layout.sheet.width:g} mm, waste {layout.waste_pct:.1f} %</p>"
             )
             out.append(layout.to_svg())
@@ -634,8 +727,14 @@ def to_html(
             _table(
                 ["Severity", "Code", "Message", "Fix"],
                 [
-                    [_Raw(f'<span class="sev-{escape(i["severity"])}">{escape(i["severity"])}</span>'),
-                     i["code"], i["message"], i.get("fix") or ""]
+                    [
+                        _Raw(
+                            f'<span class="sev-{escape(i["severity"])}">{escape(i["severity"])}</span>'
+                        ),
+                        i["code"],
+                        i["message"],
+                        i.get("fix") or "",
+                    ]
                     for i in found
                 ],
             )
@@ -673,9 +772,13 @@ def to_pdf(bom: Any, path: Optional[str] = None, *, builds: int = 1) -> bytes:
     pdf.set_auto_page_break(True, margin=12)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 8, _latin1(f"Bill of materials: {bom.root}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(
+        0, 8, _latin1(f"Bill of materials: {bom.root}"), new_x="LMARGIN", new_y="NEXT"
+    )
 
-    def table(headers: Sequence[str], rows: Sequence[Sequence[Any]], widths: Sequence[float]) -> None:
+    def table(
+        headers: Sequence[str], rows: Sequence[Sequence[Any]], widths: Sequence[float]
+    ) -> None:
         pdf.set_font("Helvetica", "B", 8)
         for h, w in zip(headers, widths):
             pdf.cell(w, 6, _latin1(h), border=1)
@@ -689,15 +792,35 @@ def to_pdf(bom: Any, path: Optional[str] = None, *, builds: int = 1) -> bytes:
                 pdf.cell(w, 5, text, border=1)
             pdf.ln()
 
-    cols = [c for c in ("id", "quantity", "unit", "part_number", "designation",
-                        "material", "cut_length", "total_mass_kg", "unit_cost",
-                        "total_cost", "currency", "vendor", "sku")
-            if c in ("id", "quantity") or any(_cell(r, c) not in (None, "") for r in bom.rows)]
+    cols = [
+        c
+        for c in (
+            "id",
+            "quantity",
+            "unit",
+            "part_number",
+            "designation",
+            "material",
+            "cut_length",
+            "total_mass_kg",
+            "unit_cost",
+            "total_cost",
+            "currency",
+            "vendor",
+            "sku",
+        )
+        if c in ("id", "quantity")
+        or any(_cell(r, c) not in (None, "") for r in bom.rows)
+    ]
     usable = 297 - 20
     weights = {"id": 3, "designation": 4, "part_number": 2.5}
     total_w = sum(weights.get(c, 1.2) for c in cols)
     widths = [usable * weights.get(c, 1.2) / total_w for c in cols]
-    table([_HEADERS.get(c, c) for c in cols], [[_cell(r, c) for c in cols] for r in bom.rows], widths)
+    table(
+        [_HEADERS.get(c, c) for c in cols],
+        [[_cell(r, c) for c in cols] for r in bom.rows],
+        widths,
+    )
 
     t = bom.totals()
     pdf.ln(3)
@@ -715,21 +838,36 @@ def to_pdf(bom: Any, path: Optional[str] = None, *, builds: int = 1) -> bytes:
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 7, "Procurement", new_x="LMARGIN", new_y="NEXT")
         rows = [
-            [v.vendor, l.sku, l.label, f"{l.need:g} {l.unit}", f"{l.packs} x {l.pack_size}",
-             "" if l.line_cost is None else f"{l.line_cost:.2f} {l.currency or ''}",
-             l.lead_time_days]
-            for v in proc.vendors for l in v.lines
+            [
+                v.vendor,
+                l.sku,
+                l.label,
+                f"{l.need:g} {l.unit}",
+                f"{l.packs} x {l.pack_size}",
+                "" if l.line_cost is None else f"{l.line_cost:.2f} {l.currency or ''}",
+                l.lead_time_days,
+            ]
+            for v in proc.vendors
+            for l in v.lines
         ]
-        table(["Vendor", "SKU", "Item", "Need", "Packs", "Line cost", "Lead (d)"], rows,
-              [35, 35, 90, 30, 30, 32, 25])
+        table(
+            ["Vendor", "SKU", "Item", "Need", "Packs", "Line cost", "Lead (d)"],
+            rows,
+            [35, 35, 90, 30, 30, 32, 25],
+        )
     cut = bom.cut_list()
     if cut:
         pdf.ln(2)
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 7, "Cut list", new_x="LMARGIN", new_y="NEXT")
-        table(["Stock", "Length (mm)", "Qty", "Total (mm)"],
-              [[c.stock, f"{c.length:g}", c.quantity, f"{c.total_length:g}"] for c in cut],
-              [110, 40, 25, 40])
+        table(
+            ["Stock", "Length (mm)", "Qty", "Total (mm)"],
+            [
+                [c.stock, f"{c.length:g}", c.quantity, f"{c.total_length:g}"]
+                for c in cut
+            ],
+            [110, 40, 25, 40],
+        )
     data = bytes(pdf.output())
     if path:
         with open(path, "wb") as fh:
@@ -738,7 +876,6 @@ def to_pdf(bom: Any, path: Optional[str] = None, *, builds: int = 1) -> bytes:
 
 
 FORMATS = ("csv", "md", "json", "xlsx", "html", "pdf")
-
 
 
 def export(bom: Any, fmt: str, path: Optional[str] = None) -> Union[str, bytes]:

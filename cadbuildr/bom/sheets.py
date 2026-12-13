@@ -133,7 +133,9 @@ def panel_list(rows: Iterable[Any]) -> List[PanelListRow]:
         g["qty"] += int(round(r.quantity))
         g["ids"].append(r.id)
     out = [
-        PanelListRow(stock, length, width, g["qty"], grain, g["material"], tuple(g["ids"]))
+        PanelListRow(
+            stock, length, width, g["qty"], grain, g["material"], tuple(g["ids"])
+        )
         for (stock, length, width, grain), g in groups.items()
     ]
     out.sort(key=lambda p: (p.stock, -p.area, -p.length))
@@ -342,9 +344,7 @@ def _orientations(
 ) -> List[Tuple[float, float, bool]]:
     """Allowed (dx, dy, rotated) for a panel on ``sheet``."""
     if grain is not None and grain not in GRAIN:
-        raise SheetNestingError(
-            f"panel grain {grain!r}: use one of {GRAIN} or None"
-        )
+        raise SheetNestingError(f"panel grain {grain!r}: use one of {GRAIN} or None")
     flat = (length, width, False)
     turned = (width, length, True)
     if grain is None or sheet.grain is None:
@@ -365,7 +365,9 @@ def _place_all(
 
     def fits_in_shelf(shelf: _Shelf, dx: float, dy: float) -> bool:
         gap = kerf if shelf.x > margin + _EPS else 0.0
-        return dy <= shelf.height + _EPS and shelf.x + gap + dx <= margin + usable_x + _EPS
+        return (
+            dy <= shelf.height + _EPS and shelf.x + gap + dx <= margin + usable_x + _EPS
+        )
 
     def put(layout: SheetLayout, shelf: _Shelf, panel, o) -> None:
         dx, dy, rotated = o
@@ -472,7 +474,9 @@ def nest_panels(
         length, width, label = float(p[0]), float(p[1]), str(p[2])
         grain = p[3] if len(p) == 4 else None
         if length <= 0 or width <= 0:
-            raise SheetNestingError(f"{label}: panel sizes must be > 0, got {length} x {width}")
+            raise SheetNestingError(
+                f"{label}: panel sizes must be > 0, got {length} x {width}"
+            )
         items.append((length, width, label, grain))
 
     def flat_height(p) -> float:
@@ -516,6 +520,8 @@ def nest_bom_sheets(
                 f"no sheet size for {stock!r}; give one for each of: {sorted(by_stock)}"
             )
         out.extend(
-            nest_panels(panels, sheets[stock], stock=stock, kerf=kerf, margin=margin).sheets
+            nest_panels(
+                panels, sheets[stock], stock=stock, kerf=kerf, margin=margin
+            ).sheets
         )
     return SheetPlan(sheets=out, kerf=kerf, margin=margin)

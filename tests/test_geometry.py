@@ -21,8 +21,11 @@ def _box(part):
 
 @pytest.mark.parametrize(
     "stock, length, width",
-    [("Birch plywood 18 mm", 720, 560), ("Birch plywood 12 mm", 400, 300),
-     ("Birch plywood 6.5 mm", 800, 720)],
+    [
+        ("Birch plywood 18 mm", 720, 560),
+        ("Birch plywood 12 mm", 400, 300),
+        ("Birch plywood 6.5 mm", 800, 720),
+    ],
 )
 def test_sheet_panel_slab_matches_stock_thickness(stock, length, width):
     p = SheetPanel(stock=stock, length=length, width=width)
@@ -43,7 +46,9 @@ def test_sheet_panel_slab_matches_stock_thickness(stock, length, width):
 def test_sheet_panel_mass_matches_published_area_weight():
     # NBS / WISA: 12 mm birch = 8.2 kg/m^2, 6.5 mm = 4.4 kg/m^2 (+/- density spread)
     for stock, kg_m2 in (("Birch plywood 12 mm", 8.2), ("Birch plywood 6.5 mm", 4.4)):
-        row = build_bom(SheetPanel(stock=stock, length=1000, width=1000, grain="free")).rows[0]
+        row = build_bom(
+            SheetPanel(stock=stock, length=1000, width=1000, grain="free")
+        ).rows[0]
         assert row.mass_kg == pytest.approx(kg_m2, rel=0.01)
 
 
@@ -86,6 +91,8 @@ def test_bookshelf_boards_match_their_bom_rows():
     assert rows[1200.0].quantity == 2 and rows[inner].quantity == 4
     # pine 500 kg/m^3 (cadbuildr.bom.materials)
     assert rows[inner].mass_kg == pytest.approx(18 * 250 * inner * 500e-9)
-    assert math.isclose(bom.totals()["mass_kg"],
-                        2 * 18 * 250 * 1200 * 500e-9 + 4 * 18 * 250 * inner * 500e-9 + 12 * 0.02,
-                        rel_tol=1e-6)
+    assert math.isclose(
+        bom.totals()["mass_kg"],
+        2 * 18 * 250 * 1200 * 500e-9 + 4 * 18 * 250 * inner * 500e-9 + 12 * 0.02,
+        rel_tol=1e-6,
+    )

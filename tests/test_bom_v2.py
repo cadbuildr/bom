@@ -5,6 +5,7 @@ import json
 import zipfile
 
 import pytest
+from cadbuildr.foundation.materials import MATERIAL_LIBRARY
 
 from cadbuildr.bom import (
     BomContractError,
@@ -247,6 +248,8 @@ def test_mass_from_volume_and_density():
     assert density_of("Stainless steel A2") == 8000.0
     assert density_of("steel 8.8") == 7850.0
     assert density_of("unobtainium") is None
+    # The density is the materials-library record, not a table of this package.
+    assert density_of("S235") == MATERIAL_LIBRARY["s235"].density
     p = set_bom(Block(), volume_mm3=1e6, material="aluminium")
     row = build_bom(p).rows[0]
     assert row.mass_kg == pytest.approx(2.7)

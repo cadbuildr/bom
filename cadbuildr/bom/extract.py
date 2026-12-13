@@ -45,6 +45,7 @@ from cadbuildr.foundation.compute_functions import (
 )
 from cadbuildr.foundation.dag_utils import show_dag
 from cadbuildr.foundation.gen.models.assembly_root import AssemblyRoot
+from cadbuildr.foundation.materials import AUTO_MATERIAL_NAME, declared_material
 from cadbuildr.foundation.gen.models.part_root import PartRoot
 
 SCHEMA_ID = "cadbuildr-bom@1"
@@ -60,18 +61,16 @@ def _name_of(root: Any) -> str:
     return str(value) if value else "unnamed"
 
 
-# paint() auto-names materials Material_<n> from a process-global counter —
-# meaningless and unstable across runs. Fall back to the resolved color.
-_AUTO_MATERIAL_RE = re.compile(r"^material_\d+$", re.IGNORECASE)
-
-
 def _material_of(root: Any) -> str | None:
     material = getattr(root, "material", None)
     if material is None:
         return None
+    # A paint() has an auto-name (Material_<n>), meaningless and unstable
+    # across runs: fall back to the resolved color.
     name = getattr(material, "name", None)
-    if name and name != "default" and not _AUTO_MATERIAL_RE.match(str(name)):
-        return str(name)
+    declared = declared_material(root)
+    if declared:
+        return declared
     color = getattr(getattr(material, "options", None), "diffuse_color", None)
     if isinstance(color, (list, tuple)) and len(color) == 3:
         r, g, b = color
@@ -150,7 +149,7 @@ def _geometry_signature(node: Any) -> str | None:
                 else:
                     deps[key] = canon(value)
             params = raw.get("params", {})
-            if isinstance(params, dict) and _AUTO_MATERIAL_RE.match(
+            if isinstance(params, dict) and AUTO_MATERIAL_NAME.match(
                 str(params.get("name", ""))
             ):
                 params = {**params, "name": "<auto>"}

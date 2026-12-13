@@ -63,7 +63,9 @@ def bom_issues(
     wanted = set(codes) if codes is not None else set(BOM_CHECK_CODES)
     unknown = wanted - set(BOM_CHECK_CODES)
     if unknown:
-        raise ValueError(f"unknown BOM check code(s) {sorted(unknown)}; known: {BOM_CHECK_CODES}")
+        raise ValueError(
+            f"unknown BOM check code(s) {sorted(unknown)}; known: {BOM_CHECK_CODES}"
+        )
     out: List[Dict[str, Any]] = []
 
     def add(severity: str, code: str, rows: List[Any], what: str, fix: str) -> None:
@@ -124,7 +126,9 @@ def bom_issues(
         "have a vendor but no lead time",
         "VendorRef(..., lead_time_days=...)",
     )
-    currencies = sorted({r.currency for r in rows if r.unit_cost is not None and r.currency})
+    currencies = sorted(
+        {r.currency for r in rows if r.unit_cost is not None and r.currency}
+    )
     if "bom.mixed_currency" in wanted and len(currencies) > 1:
         out.append(
             _issue(
