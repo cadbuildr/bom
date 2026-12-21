@@ -66,6 +66,8 @@ from cadbuildr.bom.materials import density_of, register_density
 from cadbuildr.bom.pricing import Price, PriceBook, UnknownVendorError, register_vendor
 from cadbuildr.bom.parts import PurchasedPart, SheetPanel, add_bom_line, bom_lines_of
 from cadbuildr.bom.schemas import load_schema
+from cadbuildr.bom.vendor import VendorCatalog, VendorRow, normalize_sku
+from cadbuildr.bom.writer import write_bom_csv
 from cadbuildr.bom import producers  # noqa: F401  (registers built-in producers)
 from cadbuildr.bom import examples  # noqa: F401  (registers the example assembly)
 
@@ -122,7 +124,9 @@ __all__ = [
     "StockBar",
     "UnknownExportFormatError",
     "UnknownVendorError",
+    "VendorCatalog",
     "VendorRef",
+    "VendorRow",
     "add_bom_line",
     "bom_info_of",
     "bom_lines_of",
@@ -134,10 +138,12 @@ __all__ = [
     "format_cut_list",
     "load_schema",
     "nest_cuts",
+    "normalize_sku",
     "register_density",
     "register_producer",
     "register_vendor",
     "set_bom",
     "to_component_root",
     "unregister_producer",
+    "write_bom_csv",
 ]
