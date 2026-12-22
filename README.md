@@ -82,6 +82,37 @@ add_bom_line(frame, "Wood glue (PVA)", quantity=40, unit="ml")
   `bom:Bookshelf` example. List them with
   `python -m cadbuildr.foundation.library manifest cadbuildr.bom`.
 
+## On CADbuildr cloud
+
+On CADbuildr cloud, run the `bom` task against any project version and
+`bom.json` + `bom.csv` land in the project's artifact repository
+(`create_task_run(task_type="bom")`). `bom@2` (the default) writes
+`cadbuildr-bom@2` from `build_bom`; `bom@1` still writes the frozen
+`cadbuildr-bom@1` from `extract_bom`.
+
+### The BOM of a Hub project
+
+`cadbuildr-bom@2` is the one BOM format of a Hub project (#1967): the Hub
+shows the `bom` artifact, and a bought line is tied to its vendor catalog
+row by `extra.catalog_package` + `part_number`. No column is added for
+that: a vendor library part already returns both from `__bom__()`
+(`cadbuildr.stdlib.catalogs.bom_for`).
+
+| `cadbuildr-bom@2` row | `CATALOG.csv` v1 (vendor library) | `06_bom/bom.csv` (`cadbuildr.motion`) |
+|---|---|---|
+| `part_number` | `part_number` | `part_number` |
+| `designation`, `name` | `component` | `description` |
+| `category` | `category` | |
+| `vendors[].url` | `source_url` | |
+| `extra.family` | `family` | |
+| `extra.catalog_package` | the library that holds the file | |
+| `quantity` | | `qty` |
+| `procurement` (`buy`, `make`, `stock`) | | `make` (`buy`, `fastener`, `print`, `sheet`) |
+| `material` | | `material` |
+| `mass_kg` | | `unit_mass_g` |
+| `unit_cost`, `currency` | never in the catalog | `unit_usd` |
+| `where_used` | | `subassembly`, `used_by` |
+
 ## Links
 
 - Source and issues: <https://github.com/cadbuildr/bom>
