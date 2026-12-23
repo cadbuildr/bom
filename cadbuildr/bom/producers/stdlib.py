@@ -118,6 +118,7 @@ def _wood_screw(component: Any, library: Optional[Dict[str, Any]]) -> BomInfo:
 
 _NUTS = {
     "HexNut": ("ISO4032", "Hex nut"),
+    "ISO4032Nut": ("ISO4032", "Hex nut"),
     "ThinNut": ("ISO4035", "Thin hex nut"),
     "NylonLockNut": ("ISO10511", "Nylon insert lock nut"),
     "SquareNut": ("DIN557", "Square nut"),
@@ -150,6 +151,7 @@ def _nut_producer(std: str, label: str):
 
 _WASHERS = {
     "DIN125Washer": ("ISO7089", "Flat washer"),
+    "ISO7090Washer": ("ISO7090", "Flat washer, chamfered"),
     "FenderWasher": ("ISO7093", "Fender washer"),
     "SplitLockWasher": ("DIN127B", "Split lock washer"),
 }

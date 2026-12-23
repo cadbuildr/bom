@@ -68,6 +68,7 @@ from cadbuildr.bom.parts import PurchasedPart, SheetPanel, add_bom_line, bom_lin
 from cadbuildr.bom.schemas import load_schema
 from cadbuildr.bom.vendor import VendorCatalog, VendorRow, normalize_sku
 from cadbuildr.bom.writer import write_bom_csv
+from cadbuildr.bom.indented import IndentedLine, indented, indented_csv
 from cadbuildr.bom import producers  # noqa: F401  (registers built-in producers)
 from cadbuildr.bom import examples  # noqa: F401  (registers the example assembly)
 
@@ -85,6 +86,9 @@ TOOLBAR = {
 }
 
 __all__ = [
+    "IndentedLine",
+    "indented",
+    "indented_csv",
     "EXACT_LIMIT",
     "FORMATS",
     "MATERIAL_PRICES_USD_KG",
