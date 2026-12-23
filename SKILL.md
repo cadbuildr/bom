@@ -1,6 +1,6 @@
 ---
 name: cadbuildr-bom
-description: Bills of materials for any CADbuildr Part/Assembly — build_bom() merges part numbers, standards, stock + cut length, mass, vendors and cost from library parts (stdlib fasteners/bearings included) into one typed BOM; export CSV/Markdown/JSON/XLSX, roll up mass and cost, plan stock cuts, add purchasing links.
+description: "Covers bills of materials with cadbuildr.bom: build_bom merges part numbers, stock, mass, vendors, cost; CSV/XLSX export. Read before listing parts to buy."
 ---
 
 # cadbuildr-bom
