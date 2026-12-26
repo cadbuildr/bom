@@ -92,7 +92,7 @@ On CADbuildr cloud, run the `bom` task against any project version and
 
 ### The BOM of a Hub project
 
-`cadbuildr-bom@2` is the one BOM format of a Hub project (#1967): the Hub
+`cadbuildr-bom@2` is the one BOM format of a Hub project: the Hub
 shows the `bom` artifact, and a bought line is tied to its vendor catalog
 row by `extra.catalog_package` + `part_number`. No column is added for
 that: a vendor library part already returns both from `__bom__()`
