@@ -258,6 +258,8 @@ class Bom:
     rows: List[BomRow]
     total_part_count: int
     warnings: List[str] = field(default_factory=list)
+    #: every assembly path in model order (depth first), for the indented BOM
+    assembly_order: List[str] = field(default_factory=list)
 
     # -- lookup ----------------------------------------------------------- #
     def __iter__(self):
@@ -830,6 +832,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 leaf(node, path, info, sources, record, True)
                 return
             here = path + (_name_of(node),)
+            order.append("/".join(here))
             for child in node.components:
                 walk(child, here)
             lines_of(node, here)
@@ -837,6 +840,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
         leaf(node, path, info, sources, record, False)
         lines_of(node, path)
 
+    order: List[str] = []
     walk(root, ())
     if not groups:
         warnings.append("the BOM is empty: every component is excluded")
@@ -863,5 +867,6 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
     if len(set(ids)) != len(ids):  # pragma: no cover - defensive
         raise BomContractError(f"duplicate BOM row ids: {ids}")
     return Bom(
-        root=_name_of(root), rows=rows, total_part_count=total, warnings=warnings
+        root=_name_of(root), rows=rows, total_part_count=total, warnings=warnings,
+        assembly_order=order,
     )
