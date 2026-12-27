@@ -1,0 +1,4 @@
+models:
+  bookshelf:
+    title: Bookshelf the BOM is made from
+    file: views/bookshelf.py
