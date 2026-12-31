@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- `color` and `settings` on a BOM line: what a part's process needs to know,
+  whoever makes it (`settings={"infill": "15 %", "walls": 3}`).
+- `size` (box around one piece, mm) and `files` (STL, STEP) on a row.
+  `cadbuildr artifact bom` measures and writes them from the 3D model.
+
+### Fixed
+
+- Two sources that name the same shop page make one vendor of a line, not two.
+
 ## 0.3.0 (2026-12-13)
 
 ### Added

@@ -75,6 +75,7 @@ _HEADERS = {
     "procurement": "Make/Buy",
     "material": "Material",
     "finish": "Finish",
+    "color": "Colour",
     "stock": "Stock",
     "cut_length": "Cut length (mm)",
     "mass_kg": "Mass (kg)",

@@ -323,6 +323,10 @@
           },
           "description": "Which contract sources contributed to the row, in merge order."
         },
+        "color": {"type": "string"},
+        "settings": {"type": "object", "additionalProperties": {"type": ["string", "number"]}, "description": "What the process needs to know about this part, whoever makes it (infill, walls, layer_mm, bend_radius_mm...)."},
+        "size": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 3, "maxItems": 3, "description": "Box around one piece in its own axes, mm."},
+        "files": {"type": "array", "items": {"type": "string"}, "description": "Files of one piece (STL, STEP), by name in the parts.zip that comes with this document."},
         "extra": {
           "type": "object",
           "description": "Library-specific fields (end cuts, footprint...)."
