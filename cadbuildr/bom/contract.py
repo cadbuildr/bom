@@ -149,7 +149,7 @@ class BomInfo:
 
     Make / buy: ``procurement`` is ``"buy"`` (purchased as-is), ``"make"``
     (fabricated in-house) or ``"stock"`` (cut from bar / tube / board stock:
-    set ``stock`` and ``cut_length``). ``material`` / ``finish``.
+    set ``stock`` and ``cut_length``). ``material`` / ``finish`` / ``color``.
 
     Quantities: ``unit`` of one instance (``"pcs"`` by default; ``"m"`` for a
     cable run); ``quantity`` per instance (default 1 — a box of 100 screws
@@ -163,6 +163,9 @@ class BomInfo:
     Fabrication (optional estimates): ``process`` (``"cnc"``, ``"laser"``,
     ``"saw"``...), ``process_time_h`` per instance and ``setup_time_h`` per
     batch; :meth:`cadbuildr.bom.Bom.costed` prices them with hourly rates.
+    ``settings`` is what the process needs to know about this part, whoever
+    makes it: ``{"infill": "15 %", "walls": 3, "layer_mm": 0.2}`` for a
+    print, ``{"bend_radius_mm": 2}`` for a bend.
 
     Mass: ``mass_kg`` per instance, or ``volume_mm3`` to let the material's
     density give it; ``mass_source`` says how it was obtained (``"catalog"``,
@@ -188,6 +191,7 @@ class BomInfo:
     procurement: Optional[str] = None
     material: Optional[str] = None
     finish: Optional[str] = None
+    color: Optional[str] = None
     stock: Optional[str] = None
     cut_length: Optional[float] = None
     cut_width: Optional[float] = None
@@ -208,6 +212,7 @@ class BomInfo:
     notes: Optional[str] = None
     explode: Optional[bool] = None
     exclude: Optional[bool] = None
+    settings: Mapping[str, Any] = field(default_factory=dict)
     extra: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -241,27 +246,41 @@ class BomInfo:
                 )
         vendors = tuple(_vendor_ref(v) for v in (self.vendors or ()))
         object.__setattr__(self, "vendors", vendors)
+        for key, value in dict(self.settings or {}).items():
+            if not isinstance(key, str) or not isinstance(value, (str, int, float)):
+                raise BomContractError(
+                    f"BomInfo.settings[{key!r}]={value!r}: expected a name and a text or number"
+                )
+        object.__setattr__(self, "settings", dict(self.settings or {}))
         object.__setattr__(self, "extra", dict(self.extra or {}))
 
     def merged(self, other: Optional["BomInfo"]) -> "BomInfo":
-        """``self`` updated with every field ``other`` sets (vendors and
-        ``extra`` accumulate)."""
+        """``self`` updated with every field ``other`` sets (vendors,
+        ``settings`` and ``extra`` accumulate)."""
         if other is None:
             return self
         updates: Dict[str, Any] = {}
         for f in dataclasses.fields(self):
-            if f.name in ("vendors", "extra"):
+            if f.name in ("vendors", "settings", "extra"):
                 continue
             value = getattr(other, f.name)
             if value is not None:
                 updates[f.name] = value
         vendors = list(self.vendors)
-        seen = {(v.vendor, v.sku) for v in vendors}
         for v in other.vendors:
-            if (v.vendor, v.sku) not in seen:
+            # The same page is the same offer, whatever each source calls the shop.
+            same = next(
+                (i for i, w in enumerate(vendors) if v.url and w.url == v.url), None
+            )
+            if same is not None:
+                said = v.to_dict()
+                if v.pack_size == 1:  # the default: nothing said
+                    del said["pack_size"]
+                vendors[same] = VendorRef(**{**vendors[same].to_dict(), **said})
+            elif (v.vendor, v.sku) not in {(w.vendor, w.sku) for w in vendors}:
                 vendors.append(v)
-                seen.add((v.vendor, v.sku))
         updates["vendors"] = tuple(vendors)
+        updates["settings"] = {**self.settings, **other.settings}
         updates["extra"] = {**self.extra, **other.extra}
         return dataclasses.replace(self, **updates)
 
@@ -272,9 +291,9 @@ class BomInfo:
             if f.name == "vendors":
                 if value:
                     out["vendors"] = [v.to_dict() for v in value]
-            elif f.name == "extra":
+            elif f.name in ("settings", "extra"):
                 if value:
-                    out["extra"] = dict(value)
+                    out[f.name] = dict(value)
             elif value is not None:
                 out[f.name] = value
         return out

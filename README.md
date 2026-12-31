@@ -109,6 +109,8 @@ that: a vendor library part already returns both from `__bom__()`
 | `quantity` | | `qty` |
 | `procurement` (`buy`, `make`, `stock`) | | `make` (`buy`, `fastener`, `print`, `sheet`) |
 | `material` | | `material` |
+| `color`, `settings` | | |
+| `size`, `files` (written by `cadbuildr artifact bom`) | | |
 | `mass_kg` | | `unit_mass_g` |
 | `unit_cost`, `currency` | never in the catalog | `unit_usd` |
 | `where_used` | | `subassembly`, `used_by` |

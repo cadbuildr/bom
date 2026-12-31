@@ -120,6 +120,7 @@ class BomRow:
     procurement: Optional[str] = None
     material: Optional[str] = None
     finish: Optional[str] = None
+    color: Optional[str] = None
     stock: Optional[str] = None
     cut_length: Optional[float] = None
     cut_width: Optional[float] = None
@@ -143,6 +144,11 @@ class BomRow:
     example_path: str = ""
     where_used: Dict[str, float] = field(default_factory=dict)
     sources: Tuple[str, ...] = ()
+    settings: Dict[str, Any] = field(default_factory=dict)
+    # Box around one piece in its own axes, mm. The geometry has to be meshed
+    # to know it, so `cadbuildr artifact bom` fills it in, with the files.
+    size: Optional[Tuple[float, float, float]] = None
+    files: Tuple[str, ...] = ()
     extra: Dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -191,6 +197,7 @@ class BomRow:
             "procurement",
             "material",
             "finish",
+            "color",
             "stock",
             "cut_length",
             "cut_width",
@@ -225,6 +232,12 @@ class BomRow:
         out["example_path"] = self.example_path
         out["where_used"] = {k: _number(v) for k, v in self.where_used.items()}
         out["sources"] = list(self.sources)
+        if self.settings:
+            out["settings"] = dict(self.settings)
+        if self.size:
+            out["size"] = list(self.size)
+        if self.files:
+            out["files"] = list(self.files)
         if self.extra:
             out["extra"] = self.extra
         return out
@@ -239,12 +252,16 @@ class BomRow:
         kwargs = {
             k: v
             for k, v in data.items()
-            if k in known and k not in ("vendors", "refs", "sources", "where_used")
+            if k in known
+            and k not in ("vendors", "refs", "sources", "where_used", "size", "files")
         }
         kwargs["vendors"] = tuple(_vendor_ref(v) for v in data.get("vendors") or ())
         kwargs["refs"] = tuple(data.get("refs") or ())
         kwargs["sources"] = tuple(data.get("sources") or ())
         kwargs["where_used"] = dict(data.get("where_used") or {})
+        kwargs["size"] = tuple(data["size"]) if data.get("size") else None
+        kwargs["files"] = tuple(data.get("files") or ())
+        kwargs["settings"] = dict(data.get("settings") or {})
         kwargs["extra"] = dict(data.get("extra") or {})
         return cls(**kwargs)
 
@@ -736,6 +753,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 procurement=info.procurement,
                 material=material,
                 finish=info.finish,
+                color=info.color,
                 stock=info.stock,
                 cut_length=info.cut_length,
                 cut_width=info.cut_width,
@@ -755,6 +773,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                 geometry_hash=signature,
                 example_path="/".join(path + (name,)),
                 sources=("geometry",) + sources,
+                settings=dict(info.settings),
                 extra=dict(info.extra),
             )
 
@@ -792,6 +811,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                     procurement=info.procurement or "buy",
                     material=info.material,
                     finish=info.finish,
+                    color=info.color,
                     stock=info.stock,
                     cut_length=info.cut_length,
                     cut_width=info.cut_width,
@@ -809,6 +829,7 @@ def build_bom(obj: Any, *, explode_purchased: bool = False) -> Bom:
                     notes=info.notes,
                     example_path="/".join(path),
                     sources=("line",),
+                    settings=dict(info.settings),
                     extra=dict(info.extra),
                 )
 

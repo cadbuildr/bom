@@ -444,3 +444,50 @@ def test_manifest_lists_bom_items():
     assert listed == set(ids)
     configs = [c["name"] for c in ids["bom:PurchasedPart"]["configurations"]]
     assert "Inductive sensor M18" in configs
+
+
+def test_color_settings_size_and_files_round_trip():
+    import jsonschema
+
+    from cadbuildr.bom import BomContractError, BomInfo, load_schema
+    from cadbuildr.bom.bom import Bom, BomRow
+
+    info = BomInfo(color="white", settings={"infill": "15 %", "walls": 3})
+    merged = info.merged(BomInfo(settings={"walls": 4}))
+    assert merged.color == "white" and merged.settings == {"infill": "15 %", "walls": 4}
+    with pytest.raises(BomContractError):
+        BomInfo(settings={"walls": [1, 2]})
+    row = BomRow(
+        id="a",
+        name="a",
+        quantity=1,
+        color="white",
+        settings={"walls": 3},
+        size=(1.0, 2.0, 3.0),
+        files=("a.stl",),
+    )
+    doc = Bom("root", [row], total_part_count=1).to_dict()
+    jsonschema.validate(doc, load_schema(2))
+    again = Bom.from_dict(doc).rows[0]
+    assert (again.color, again.settings, again.size, again.files) == (
+        "white",
+        {"walls": 3},
+        (1.0, 2.0, 3.0),
+        ("a.stl",),
+    )
+
+
+def test_one_shop_page_is_one_vendor():
+    part = BomInfo(
+        vendors=(
+            VendorRef("Shop (old list)", url="https://a.test/1", sku="S1", pack_size=8),
+        )
+    )
+    line = part.merged(
+        BomInfo(vendors=(VendorRef("Shop", url="https://a.test/1", unit_cost=2.0),))
+    )
+    assert [(v.vendor, v.sku, v.pack_size, v.unit_cost) for v in line.vendors] == [
+        ("Shop", "S1", 8, 2.0)
+    ]
+    other = line.merged(BomInfo(vendors=(VendorRef("Else", url="https://b.test"),)))
+    assert [v.vendor for v in other.vendors] == ["Shop", "Else"]
